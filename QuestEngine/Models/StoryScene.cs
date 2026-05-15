@@ -4,7 +4,10 @@ using System.Text;
 
 namespace QuestEngine.Models
 {
-    internal class StoryScene
+    public class StoryScene : BaseScene
     {
+        public List<Selection>? Selection { get; set; } = new List<Selection>();
+        
+
     }
 }

@@ -4,7 +4,9 @@ using System.Text;
 
 namespace QuestEngine.Models
 {
-    internal class AiScene
+    public class AiScene : BaseScene
     {
+        public string SystemPrompt { get; set; }
+
     }
 }
