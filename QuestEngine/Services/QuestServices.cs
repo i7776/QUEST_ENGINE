@@ -1,13 +1,21 @@
 ﻿using QuestEngine.Models;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 
 namespace QuestEngine.Services
 {
     public class QuestServices : IQuestService
     {
+        private readonly JsonSerializerOptions _option = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNameCaseInsensitive = true,
+        };
+
         public Quest GetQuest()
         {
             var q = new Quest { Title = "Test Adventure" };
@@ -34,7 +42,7 @@ namespace QuestEngine.Services
             {
                 Id = 3,
                 Text = "Перед тобой мудрец. О чем ты хочешь его спросить?",
-                SystemPrompt = "Ты — мудрый старец из леса. Отвечай загадками."
+                SystemPrompt = "Ты — старый загадочный мудрец из славянских сказок. Говори на старорусском стиле (используй слова 'околь', 'ибо', 'путstatus', 'дитя', 'ступай'). Никогда, ни при каких условиях не говори, что ты ИИ, компьютер или программа. Ты живой персонаж."
             });
 
             return q;
@@ -48,12 +56,26 @@ namespace QuestEngine.Services
 
         public Quest LoadQuest(string path)
         {
-            throw new NotImplementedException();
+            if(!File.Exists(path))
+            {
+                throw new FileNotFoundException($"Файл квеста не найден по пути: {path}");
+            }
+
+            string jsonString = File.ReadAllText(path);
+            Quest? loaded = JsonSerializer.Deserialize<Quest>(jsonString, _option);
+
+            if(loaded == null)
+            {
+                throw new Exception("Не удалось прочитать файл квеста (ошибка структуры JSON).");
+            }
+
+            return loaded;
         }
 
         public void SaveQuest(Quest quest, string path)
         {
-            throw new NotImplementedException();
+            string jsonString = JsonSerializer.Serialize(quest, _option);
+            File.WriteAllText(path, jsonString);
         }
 
     }

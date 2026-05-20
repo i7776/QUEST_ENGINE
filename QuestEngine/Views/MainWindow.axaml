@@ -17,7 +17,12 @@
                 <ItemsControl ItemsSource="{Binding Selection}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Content="{Binding Name}" Margin="5"/>
+                        <Button Content="{Binding Name}" 
+                                Margin="5"
+                                Command="{Binding $parent[Window].DataContext.Navigate}"
+                                CommandParameter="{Binding NextSceneId}"
+                                HorizontalAlignment="Stretch"
+                        />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -27,8 +32,14 @@
         <DataTemplate DataType="models:AiScene">
             <StackPanel>
                 <TextBlock Text="{Binding Text}" FontSize="18" FontWeight="Bold"/>
-                <TextBox Watermark="Напишите что-нибудь персонажу..." Margin="0,10,0,0"/>
-            <Button Content="Отправить в Llama" HorizontalAlignment="Right" Margin="0,5"/>
+                <TextBox Text="{Binding $parent[Window].DataContext.UserInput, Mode=TwoWay}"  
+                         Watermark="Напишите что-нибудь персонажу..." 
+                         Margin="0,10,0,0"/>
+                
+                <Button Content="Отправить в Llama" 
+                    Command="{Binding $parent[Window].DataContext.SendToAi}"
+                    HorizontalAlignment="Right" 
+                    Margin="0,5"/>
             </StackPanel>
         </DataTemplate>
     </Window.DataTemplates>
