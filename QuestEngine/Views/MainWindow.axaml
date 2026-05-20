@@ -11,6 +11,7 @@
         Title="QuestEngine">
 
     <Window.DataTemplates>
+
         <DataTemplate DataType="models:StoryScene">
             <StackPanel>
                 <TextBlock Text="{Binding Text}" FontSize="18" TextWrapping="Wrap"/>
@@ -45,7 +46,24 @@
     </Window.DataTemplates>
 
     <Grid>
-        <ContentControl Content="{Binding CurrScene}" Margin="20"/>
+        <Image Source="{Binding CurrBackground}" 
+               Stretch="UniformToFill"/>
+
+        <Image Source="{Binding CurrSprite}" 
+               Height="380" 
+               VerticalAlignment="Bottom" 
+               HorizontalAlignment="Center" 
+               Margin="0,0,0,130"/>
+
+        <Border Background="#CC000000" 
+                VerticalAlignment="Bottom" 
+                Height="140" 
+                Margin="15" 
+                Padding="15" 
+                CornerRadius="10">
+
+            <ContentControl Content="{Binding CurrScene}" />
+         </Border>
     </Grid>
 
 

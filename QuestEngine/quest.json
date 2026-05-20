@@ -6,6 +6,7 @@
       "Type": "story",
       "Id": 1,
       "Text": "Ты стоишь на развилке. В файле написано: куда пойдешь?",
+      "PathToBackground": "Assets/forest.jpg",
       "Selection": [
         {
           "NextSceneId": 2,
@@ -23,6 +24,7 @@
       "Type": "story",
       "Id": 2,
       "Text": "Ты зашел в тупик. Придется вернуться назад в начало.",
+      "PathToBackground": "Assets/forest.jpg",
       "Selection": [
         {
           "NextSceneId": 1,
@@ -35,6 +37,8 @@
       "Type": "ai",
       "Id": 3,
       "Text": "Перед тобой мудрец. О чем ты хочешь его спросить?",
+      "PathToBackground": "Assets/forest.jpg",
+      "PathToSprites": [ "Assets/hero.png" ],
       "SystemPrompt": "Ты — старый загадочный мудрец из славянских сказок. Говори на старорусском стиле. Используй слова околь, ибо, путник, дитя, ступай. Никогда не говори, что ты ИИ."
     }
   ]

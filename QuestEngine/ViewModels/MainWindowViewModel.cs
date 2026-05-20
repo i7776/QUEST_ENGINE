@@ -1,4 +1,5 @@
-﻿using QuestEngine.Models;
+﻿using Avalonia.Media.Imaging;
+using QuestEngine.Models;
 using QuestEngine.Services;
 using ReactiveUI;
 using System;
@@ -26,6 +27,21 @@ namespace QuestEngine.ViewModels
             set => this.RaiseAndSetIfChanged(ref _currScene, value);
         }
 
+        public Bitmap? CurrBackground => ImageHelper.LoadFromDisk(CurrScene?.PathToBackground);
+
+        public Bitmap? CurrSprite
+        {
+            get
+            {
+                if (CurrScene?.PathToSprites != null && CurrScene.PathToSprites.Count > 0)
+                {
+                    return ImageHelper.LoadFromDisk(CurrScene.PathToSprites[0]);
+                }
+                return null;
+            }
+        }
+
+
         public MainWindowViewModel()
         {
             _questService = new QuestServices();
@@ -50,11 +66,15 @@ namespace QuestEngine.ViewModels
             { 
                 CurrScene = nextScene;
             }
+
+            this.RaisePropertyChanged(nameof(CurrBackground));
+            this.RaisePropertyChanged(nameof(CurrSprite));
         }
 
         public async Task SendToAi()
         {
             if (string.IsNullOrWhiteSpace(UserInput)) return;
+
             if (CurrScene is AiScene aiScene)
             {
                 string prompt = UserInput;
@@ -68,6 +88,11 @@ namespace QuestEngine.ViewModels
                 CurrScene = null;
                 CurrScene = tempScene;
             }
+
+            this.RaisePropertyChanged(nameof(CurrBackground));
+            this.RaisePropertyChanged(nameof(CurrSprite));
         }
+
+
     }
 }
