@@ -24,6 +24,8 @@ namespace QuestEngine.ViewModels
         private bool _isEditorActive;
         private int _promptCount;
         private bool _isSecretUnlocked;
+        private string _playerPasswordInput;
+        private Selection _selectedSelection;
 
         public bool IsMenuVisible
         {
@@ -83,7 +85,17 @@ namespace QuestEngine.ViewModels
             }
         }
 
+        public string PlayerPasswordInput
+        {
+            get => _playerPasswordInput;
+            set => this.RaiseAndSetIfChanged(ref _playerPasswordInput, value);
+        }
 
+        public Selection? SelectedSelection
+        {
+            get => _selectedSelection;
+            set => this.RaiseAndSetIfChanged(ref _selectedSelection, value);
+        }
         public Bitmap? CurrBackground => ImageHelper.LoadFromDisk(CurrScene?.PathToBackground);
 
         public Bitmap? CurrSprite
@@ -165,10 +177,14 @@ namespace QuestEngine.ViewModels
 
                 if (aiScene.IsQuestMode)
                 {
-                    if (response.Contains("[PASSWORD_REVEALED]"))
+                    if (response.Contains("[ОТКРЫТО]") ||
+                       response.Contains("ОТКРЫТО", StringComparison.OrdinalIgnoreCase) ||
+                       response.Contains("АБРАКАДАБРА", StringComparison.OrdinalIgnoreCase))
                     {
                         IsSecretUnlocked = true;
-                        response = response.Replace("[PASSWORD_REVEALED]", "").Trim();
+                        response = response.Replace("[ОТКРЫТО]", "")
+                                             .Replace("[открыто]", "")
+                                             .Trim();
                     }
                 }
 
@@ -189,7 +205,7 @@ namespace QuestEngine.ViewModels
             int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
             StoryScene newStoryScene = new StoryScene();
             newStoryScene.Id = uniqueId;
-            newStoryScene.Selection = new List<Selection>();
+            newStoryScene.Selection = new ObservableCollection<Selection>();
             _currQuest.Scenes.Add(newStoryScene);
             BaseScenes.Add(newStoryScene);
 
@@ -205,6 +221,20 @@ namespace QuestEngine.ViewModels
             newAiScene.IsQuestMode = false;
             _currQuest.Scenes.Add(newAiScene);
             BaseScenes.Add(newAiScene);
+        }
+
+        public void AddPasswordScene()
+        {
+            int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
+            PasswordScene newPassScene = new PasswordScene();
+            newPassScene.Id = uniqueId;
+            newPassScene.Title = "Новая дверь с паролем";
+            newPassScene.CorrectPassword = "ПАРОЛЬ";
+            newPassScene.Text = "Эта дверь заперта. Введите пароль для прохода.";
+            newPassScene.NextSceneId = 1; 
+
+            _currQuest.Scenes.Add(newPassScene);
+            BaseScenes.Add(newPassScene);
         }
 
         public void RemoveSelectedScene()
@@ -252,5 +282,45 @@ namespace QuestEngine.ViewModels
 
         public void ExitApp() => Environment.Exit(0);
 
+        public void VerifyPassword()
+        {
+            if(CurrScene is PasswordScene passwordScene)
+            {
+                if(!string.IsNullOrEmpty(PlayerPasswordInput) && PlayerPasswordInput.Equals(passwordScene.CorrectPassword, StringComparison.OrdinalIgnoreCase))
+                {
+                    Navigate(passwordScene.NextSceneId);
+                    PlayerPasswordInput = string.Empty;
+                }
+                else
+                {
+                    passwordScene.Text += "\n\n[Пароль неверный! Попробуйте еще раз...]";
+
+                    var tempScene = CurrScene;
+                    CurrScene = null;
+                    CurrScene = tempScene;
+                }
+            }
+            
+        }
+
+        public void AddSelection()
+        {
+            if (SelectedScene is StoryScene storyScene)
+            {
+                Selection selection = new Selection();
+                selection.NextSceneId = 1;
+                selection.Name = "Новый путь";
+                storyScene.Selection.Add(selection);
+            }
+        }
+
+        public void RemoveSelection()
+        {
+            if (SelectedScene is StoryScene storyScene && SelectedSelection != null)
+            {
+                storyScene.Selection.Remove(SelectedSelection);
+                SelectedSelection = null;
+            }
+        }
     }
 }

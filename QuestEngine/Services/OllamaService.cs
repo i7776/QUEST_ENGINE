@@ -15,12 +15,11 @@ namespace QuestEngine.Services
         private static readonly HttpClient _client = new HttpClient();
 
         public async Task<string> GetResponseAsync(string userPrompt, string systemInstructions)
-        { 
-            string fullPrompt = $"{systemInstructions}\n\nUser: {userPrompt}\nAssistant:";
-
+        {
+            string fullPrompt = $"IMPORTANT SYSTEM RULE: {systemInstructions}\n\nUser: {userPrompt}\nAssistant:";
             var requestData = new
             {
-                model = "qwen2:1.5b",
+                model = "llama3",
                 prompt = fullPrompt,
                 stream = false,
                 options = new

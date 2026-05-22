@@ -11,10 +11,10 @@
         Title="QuestEngine"
         Background="#1E1E1E">
 
-    <!-- ГЛОБАЛЬНЫЕ ШАБЛОНЫ ДЛЯ ИГРЫ (ПЛЕЕРА) -->
+    <!-- ШАБЛОНЫ ОТОБРАЖЕНИЯ СЦЕН (ДЛЯ ИГРЫ) -->
     <Window.DataTemplates>
         
-        <!-- Шаблон сюжетной сцены -->
+        <!-- 1. Шаблон сюжетной сцены -->
         <DataTemplate DataType="models:StoryScene">
             <StackPanel>
                 <TextBlock Text="{Binding Text}" FontSize="18" TextWrapping="Wrap"/>
@@ -33,10 +33,10 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Шаблон AI сцены -->
+        <!-- 2. Шаблон AI сцены -->
         <DataTemplate DataType="models:AiScene">
             <Grid RowDefinitions="*, Auto">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Grid.Row="0" Height="100">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Grid.Row="0">
                     <StackPanel>
                         <TextBlock Text="{Binding Text}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
                         
@@ -69,6 +69,23 @@
                 </StackPanel>
             </Grid>
         </DataTemplate>
+
+        <!-- 3. Шаблон сцены ввода пароля -->
+        <DataTemplate DataType="models:PasswordScene">
+            <StackPanel>
+                <TextBlock Text="{Binding Text}" FontSize="18" TextWrapping="Wrap"/>
+                
+                <TextBox Text="{Binding $parent[Window].DataContext.PlayerPasswordInput, Mode=TwoWay}"  
+                         Watermark="Введите тайный пароль..." 
+                         Margin="0,15,0,0"/>
+                
+                <Button Content="🚪 Проверить пароль и войти" 
+                        Command="{Binding $parent[Window].DataContext.VerifyPassword}"
+                        Background="DarkGreen" Foreground="White"
+                        HorizontalAlignment="Right" Margin="0,10,0,0"/>
+            </StackPanel>
+        </DataTemplate>
+        
     </Window.DataTemplates>
 
     <!-- ГЛАВНАЯ СЕТКА ЭКРАНОВ -->
@@ -107,13 +124,15 @@
                 <ListBox ItemsSource="{Binding BaseScenes}" SelectedItem="{Binding SelectedScene, Mode=TwoWay}" Height="180">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding Id, StringFormat='Сцена #{0}'}" />
+                            <TextBlock Text="{Binding DisplayName}" />
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
 
                 <Button Content="Добавить обычную сцену" Command="{Binding AddStoryScene}" HorizontalAlignment="Stretch"/>
+                <Button Content="Добавить сцену с паролем" Command="{Binding AddPasswordScene}" HorizontalAlignment="Stretch"/>
                 <Button Content="Добавить AI-сцену" Command="{Binding AddAiScene}" HorizontalAlignment="Stretch"/>
+                <!-- Наша кнопка для новой сцены пароля появится позже во ViewModel, пока оставляем кнопки как есть -->
                 <Button Content="Удалить выбранную" Command="{Binding RemoveSelectedScene}" HorizontalAlignment="Stretch"/>
                 <Button Content="Сохранить в JSON" Command="{Binding SaveQuest}" Background="Green" Foreground="White" HorizontalAlignment="Stretch" Margin="0,5,0,0"/>
                 <Button Content="🚪 Назад в меню" Command="{Binding BackToMenu}" Background="DarkRed" Foreground="White" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
@@ -124,23 +143,73 @@
                 <ContentControl Content="{Binding SelectedScene}">
                     <ContentControl.DataTemplates>
                         
-                        <!-- Шаблон редактирования обычной Сюжетной сцены -->
+                       <!-- 1. Шаблон редактирования обычной Сюжетной сцены -->
                         <DataTemplate DataType="models:StoryScene">
                             <StackPanel Margin="20">
                                 <TextBlock Text="Редактирование сюжетной сцены:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                                
+                                <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
                                 
                                 <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
                                 <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,0,15"/>
+
+                                <!-- НОВЫЙ БЛОК: РЕДАКТОР КНОПОК ВЫБОРА -->
+                                <Border Background="#22FFFFFF" CornerRadius="5" Padding="10" Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Кнопки выбора (переходы):" FontWeight="Bold" Foreground="Gold" Margin="0,0,0,10"/>
+                                        
+                                        <!-- Список кнопок сцены -->
+                                        <ListBox ItemsSource="{Binding Selection}" 
+                                                 SelectedItem="{Binding $parent[Window].DataContext.SelectedSelection, Mode=TwoWay}"
+                                                 Height="100" Margin="0,0,0,10">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Name}" />
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+
+                                        <!-- Панель редактирования ВЫБРАННОЙ кнопки -->
+                                        <!-- Показывается только если кнопка выбрана в списке -->
+                                        <!-- Панель редактирования ВЫБРАННОЙ кнопки -->
+                                        <!-- Показывается только если кнопка выбрана в списке -->
+                                        <Border IsVisible="{Binding $parent[Window].DataContext.SelectedSelection, Converter={x:Static ObjectConverters.IsNotNull}}" 
+                                                Margin="0,0,0,10" Background="#33000000" Padding="10" CornerRadius="5">
+                                            <StackPanel>
+                                                <TextBlock Text="Текст на кнопке:" Foreground="LightGray" FontSize="12"/>
+                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.Name, Mode=TwoWay}" Margin="0,2,0,10"/>
+                                                
+                                                <TextBlock Text="ID сцены, куда ведет кнопка:" Foreground="LightGray" FontSize="12"/>
+                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.NextSceneId, Mode=TwoWay}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- Кнопки добавления/удаления выбора -->
+                                        <Grid ColumnDefinitions="*, *">
+                                            <Button Grid.Column="0" Content="Добавить выбор" 
+                                                    Command="{Binding $parent[Window].DataContext.AddSelection}" 
+                                                    HorizontalAlignment="Stretch" Margin="0,0,5,0"/>
+                                            <Button Grid.Column="1" Content="Удалить выбор" 
+                                                    Command="{Binding $parent[Window].DataContext.RemoveSelection}" 
+                                                    Background="DarkRed" Foreground="White" 
+                                                    HorizontalAlignment="Stretch" Margin="5,0,0,0"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
                             </StackPanel>
                         </DataTemplate>
 
-                        <!-- Шаблон редактирования AI сцены -->
+                        <!-- 2. Шаблон редактирования AI сцены -->
                         <DataTemplate DataType="models:AiScene">
                             <StackPanel Margin="20">
                                 <TextBlock Text="Редактирование AI сцены:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                                
+                                <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
                                 
                                 <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
@@ -156,6 +225,28 @@
                                           Foreground="White" Margin="0,0,0,15"/>
 
                                 <TextBlock Text="ID следующей сцены после разговора:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding NextSceneId, Mode=TwoWay}" Margin="0,0,0,15"/>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- 3. Шаблон редактирования сцены ввода Пароля -->
+                        <DataTemplate DataType="models:PasswordScene">
+                            <StackPanel Margin="20">
+                                <TextBlock Text="Редактирование сцены с паролем:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                                
+                                <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                
+                                <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
+
+                                <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,0,15"/>
+
+                                <TextBlock Text="Правильный пароль для прохода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <TextBox Text="{Binding CorrectPassword, Mode=TwoWay}" Margin="0,0,0,15"/>
+
+                                <TextBlock Text="ID следующей сцены после верного ввода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding NextSceneId, Mode=TwoWay}" Margin="0,0,0,15"/>
                             </StackPanel>
                         </DataTemplate>

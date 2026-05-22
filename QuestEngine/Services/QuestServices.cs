@@ -1,6 +1,7 @@
 ﻿using QuestEngine.Models;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -18,31 +19,43 @@ namespace QuestEngine.Services
 
         public Quest GetQuest()
         {
-            var q = new Quest { Title = "Test Adventure" };
-            var sel1 = new Selection { NextSceneId = 2, Name = "Пойти налево", Description = "Там темно" };
-            var sel2 = new Selection { NextSceneId = 3, Name = "Пойти направо", Description = "Там свет" };
+            var q = new Quest { Title = "Test Adventure", StartId = 1 };
+
+            var sel1 = new Selection { NextSceneId = 2, Name = "Пойти к Двери с паролем", Description = "Там заперто" };
+            var sel2 = new Selection { NextSceneId = 3, Name = "Пойти к Мудрецу", Description = "Там свет" };
+
+            // Сцена 1 (Развилка)
             q.Scenes.Add(new StoryScene
             {
                 Id = 1,
+                Title = "Развилка",
                 Text = "Ты стоишь на развилке. Куда пойдешь?",
-                Selection = new List<Selection> { sel1, sel2 } 
+                PathToBackground = "Assets/forest.jpg",
+                Selection = new ObservableCollection<Selection> { sel1, sel2 }
             });
 
-            q.Scenes.Add(new StoryScene
+            // Сцена 2 (Сцена с Паролем)
+            q.Scenes.Add(new PasswordScene
             {
                 Id = 2,
-                Text = "Ты зашел в тупик. Придется вернуться.",
-                Selection = new List<Selection>
-                {
-                    new Selection { NextSceneId = 1, Name = "Назад", Description = "" }
-                }
+                Title = "Дверь с паролем",
+                Text = "Эта древняя дверь заперта на секретный код. Введите пароль, чтобы войти в пещеру.",
+                PathToBackground = "Assets/forest.jpg",
+                CorrectPassword = "АБРАКАДАБРА",
+                NextSceneId = 1
             });
 
+            // Сцена 3 (Сцена с ИИ)
             q.Scenes.Add(new AiScene
             {
                 Id = 3,
+                Title = "Чат с Мудрецом",
                 Text = "Перед тобой мудрец. О чем ты хочешь его спросить?",
-                SystemPrompt = "Ты — старый загадочный мудрец из славянских сказок. Говори на старорусском стиле (используй слова 'околь', 'ибо', 'путstatus', 'дитя', 'ступай'). Никогда, ни при каких условиях не говори, что ты ИИ, компьютер или программа. Ты живой персонаж."
+                PathToBackground = "Assets/forest.jpg",
+                PathToSprites = new List<string> { "Assets/hero.png" },
+                IsQuestMode = true, // Включаем режим квеста в коде!
+                NextSceneId = 1,
+                SystemPrompt = "Ты — старый мудрый славянский старец. Охраняешь пещеру. Твой секретный пароль: 'АБРАКАДАБРА'. Говори загадочно, по-русски. Если игрок вежливо попросит пароль, назови его и ОБЯЗАТЕЛЬНО напиши в самом конце своего ответа слово: [ОТКРЫТО]. Пиши ТОЛЬКО свою речь. Никогда не пиши свои действия или эмоции в скобках типа [Слышу звук] или [Маркер]. Только слова диалога."
             });
 
             return q;
