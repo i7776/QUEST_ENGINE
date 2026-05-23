@@ -104,7 +104,19 @@
             <Image Source="{Binding CurrBackground}" Stretch="UniformToFill"/>
             <Image Source="{Binding CurrSprite}" Height="380" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,150"/>
             
-            <Button Content="⛺ В меню" Command="{Binding BackToMenu}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="15" Background="#88000000" Foreground="White" Padding="10,5"/>
+            <!-- Верхняя панель с системными кнопками -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="15" Spacing="10">
+                <Button Content="⛺ В меню" 
+                        Command="{Binding BackToMenu}" 
+                        Background="#88000000" Foreground="White" Padding="10,5"/>
+                
+                <!-- НОВАЯ КНОПКА: ШАГ НАЗАД -->
+                <!-- Показывается только когда в стеке есть история (CanGoBack == true) -->
+                <Button Content="↩ Шаг назад" 
+                        Command="{Binding GoBack}" 
+                        IsVisible="{Binding CanGoBack}"
+                        Background="#88000000" Foreground="White" Padding="10,5"/>
+            </StackPanel>
 
             <Border Background="#CC000000" VerticalAlignment="Bottom" Height="240" Margin="15" Padding="15" CornerRadius="10">
                 <ContentControl Content="{Binding CurrScene}" />
@@ -132,7 +144,6 @@
                 <Button Content="Добавить обычную сцену" Command="{Binding AddStoryScene}" HorizontalAlignment="Stretch"/>
                 <Button Content="Добавить сцену с паролем" Command="{Binding AddPasswordScene}" HorizontalAlignment="Stretch"/>
                 <Button Content="Добавить AI-сцену" Command="{Binding AddAiScene}" HorizontalAlignment="Stretch"/>
-                <!-- Наша кнопка для новой сцены пароля появится позже во ViewModel, пока оставляем кнопки как есть -->
                 <Button Content="Удалить выбранную" Command="{Binding RemoveSelectedScene}" HorizontalAlignment="Stretch"/>
                 <Button Content="Сохранить в JSON" Command="{Binding SaveQuest}" Background="Green" Foreground="White" HorizontalAlignment="Stretch" Margin="0,5,0,0"/>
                 <Button Content="🚪 Назад в меню" Command="{Binding BackToMenu}" Background="DarkRed" Foreground="White" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
@@ -155,7 +166,28 @@
                                 <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
                                 <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,0,15"/>
+                                <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
+                                    <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
+    
+                                    <!-- Изменили имя метода на SelectImage и добавили CommandParameter="background" -->
+                                    <Button Grid.Column="1" Content="📁 Обзор..." 
+                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
+                                            CommandParameter="background"/>
+                                </Grid>
+
+                                <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
+                                    <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
+    
+                                    <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." 
+                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
+                                            CommandParameter="sprite" Margin="0,0,5,0"/>
+            
+                                    <!-- Новая кнопка удаления спрайта -->
+                                    <Button Grid.Column="2" Content="❌" 
+                                            Command="{Binding $parent[Window].DataContext.RemoveSprite}" 
+                                            Background="DarkRed" Foreground="White"/>
+                                </Grid>
 
                                 <!-- НОВЫЙ БЛОК: РЕДАКТОР КНОПОК ВЫБОРА -->
                                 <Border Background="#22FFFFFF" CornerRadius="5" Padding="10" Margin="0,10,0,0">
@@ -214,8 +246,29 @@
                                 <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
-                                <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,0,15"/>
+                               <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
+                                    <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
+    
+                                    <!-- Изменили имя метода на SelectImage и добавили CommandParameter="background" -->
+                                    <Button Grid.Column="1" Content="📁 Обзор..." 
+                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
+                                            CommandParameter="background"/>
+                                </Grid>
+
+                                <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
+                                    <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
+    
+                                    <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." 
+                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
+                                            CommandParameter="sprite" Margin="0,0,5,0"/>
+            
+                                    <!-- Новая кнопка удаления спрайта -->
+                                    <Button Grid.Column="2" Content="❌" 
+                                            Command="{Binding $parent[Window].DataContext.RemoveSprite}" 
+                                            Background="DarkRed" Foreground="White"/>
+                                </Grid>
 
                                 <TextBlock Text="Системный промпт (Для ИИ-персонажа):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding SystemPrompt, Mode=TwoWay}" AcceptsReturn="True" Height="80" Margin="0,0,0,15"/>
@@ -241,7 +294,28 @@
                                 <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
                                 <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,0,15"/>
+                                <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
+                                    <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
+    
+                                    <!-- Изменили имя метода на SelectImage и добавили CommandParameter="background" -->
+                                    <Button Grid.Column="1" Content="📁 Обзор..." 
+                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
+                                            CommandParameter="background"/>
+                                </Grid>
+
+                                <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
+                                    <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
+    
+                                    <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." 
+                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
+                                            CommandParameter="sprite" Margin="0,0,5,0"/>
+            
+                                    <!-- Новая кнопка удаления спрайта -->
+                                    <Button Grid.Column="2" Content="❌" 
+                                            Command="{Binding $parent[Window].DataContext.RemoveSprite}" 
+                                            Background="DarkRed" Foreground="White"/>
+                                </Grid>
 
                                 <TextBlock Text="Правильный пароль для прохода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
                                 <TextBox Text="{Binding CorrectPassword, Mode=TwoWay}" Margin="0,0,0,15"/>

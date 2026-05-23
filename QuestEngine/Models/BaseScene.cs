@@ -18,5 +18,21 @@ namespace QuestEngine.Models
         public string Title { get; set; } = "Новая сцена";
         [JsonIgnore]
         public string DisplayName => $"#{Id}: {Title}";
+
+        [JsonIgnore]
+        public string? FirstSprite
+        {
+            get
+            {
+                if (PathToSprites != null && PathToSprites.Count > 0) return PathToSprites[0];
+                return "";
+            }
+            set
+            {
+                if (PathToSprites == null) PathToSprites = new List<string>();
+                if (PathToSprites.Count == 0) PathToSprites.Add(value ?? "");
+                else PathToSprites[0] = value ?? "";
+            }
+        }
     }
 }

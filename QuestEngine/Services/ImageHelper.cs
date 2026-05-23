@@ -35,5 +35,38 @@ namespace QuestEngine.Services
                 return null;
             }
         }
+
+        public static string? CopyImageToAssets(string path)
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    return null;
+                }
+
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string assetsDir = Path.Combine(baseDir, "Assets");
+
+                if (!Directory.Exists(assetsDir))
+                {
+                    Directory.CreateDirectory(assetsDir);
+                }
+
+                string extension = Path.GetExtension(path);
+                string newFileName = "bg_" + DateTime.Now.Ticks + extension;
+                string destinationPath = Path.Combine(assetsDir, newFileName);
+
+                File.Copy(path, destinationPath, true);
+
+                return $"Assets/{newFileName}";
+            }
+
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка копирования: {ex.Message}");
+                return null;
+            }
+        }
     }
 }

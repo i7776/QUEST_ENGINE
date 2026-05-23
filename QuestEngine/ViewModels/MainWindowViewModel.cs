@@ -1,13 +1,14 @@
 ﻿using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using DynamicData;
 using QuestEngine.Models;
 using QuestEngine.Services;
 using ReactiveUI;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Collections.Generic;
 
 namespace QuestEngine.ViewModels
 {
@@ -26,6 +27,7 @@ namespace QuestEngine.ViewModels
         private bool _isSecretUnlocked;
         private string _playerPasswordInput;
         private Selection _selectedSelection;
+        private Stack<int> _sceneHistory = new Stack<int>();
 
         public bool IsMenuVisible
         {
@@ -109,6 +111,7 @@ namespace QuestEngine.ViewModels
                 return null;
             }
         }
+        public bool CanGoBack => _sceneHistory.Count > 0;
 
 
         public MainWindowViewModel()
@@ -142,10 +145,16 @@ namespace QuestEngine.ViewModels
         public void Navigate(int id)
         {
             _promptCount = 0;
+
+            if (CurrScene != null)
+            {
+                _sceneHistory.Push(CurrScene.Id);
+            }
+
             var nextScene = _questService.GetScenebyId(_currQuest, id);
 
             if (nextScene != null)
-            { 
+            {
                 CurrScene = nextScene;
 
                 if (nextScene is AiScene aiScene)
@@ -161,6 +170,35 @@ namespace QuestEngine.ViewModels
             this.RaisePropertyChanged(nameof(CurrBackground));
             this.RaisePropertyChanged(nameof(CurrSprite));
             this.RaisePropertyChanged(nameof(CanShowHint));
+            this.RaisePropertyChanged(nameof(CanGoBack)); 
+        }
+
+
+        public void GoBack()
+        {
+            // Если в истории есть хотя бы одна запись
+            if (_sceneHistory.Count > 0)
+            {
+                // Достаем последний сохраненный ID и удаляем его из истории
+                int previousSceneId = _sceneHistory.Pop();
+
+                // Переходим на эту сцену (без сохранения её в историю снова!)
+                var prevScene = _questService.GetScenebyId(_currQuest, previousSceneId);
+                if (prevScene != null)
+                {
+                    CurrScene = prevScene;
+
+                    if (CurrScene is AiScene aiScene)
+                        IsSecretUnlocked = !aiScene.IsQuestMode;
+                    else
+                        IsSecretUnlocked = false;
+
+                    this.RaisePropertyChanged(nameof(CurrBackground));
+                    this.RaisePropertyChanged(nameof(CurrSprite));
+                    this.RaisePropertyChanged(nameof(CanShowHint));
+                    this.RaisePropertyChanged(nameof(CanGoBack));
+                }
+            }
         }
 
         public async Task SendToAi()
@@ -255,6 +293,8 @@ namespace QuestEngine.ViewModels
 
         public void StartGame()
         {
+            _sceneHistory.Clear();
+            this.RaisePropertyChanged(nameof(CanGoBack));
             IsMenuVisible = false;
             IsGameActive = true;
             if (CurrScene is AiScene aiScene)
@@ -320,6 +360,74 @@ namespace QuestEngine.ViewModels
             {
                 storyScene.Selection.Remove(SelectedSelection);
                 SelectedSelection = null;
+            }
+        }
+
+        public async Task SelectImage(string imageType)
+        {
+            if (SelectedScene == null) return;
+
+            try
+            {
+                if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+                {
+                    var storageProvider = desktop.MainWindow.StorageProvider;
+
+                    var files = await storageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                    {
+                        Title = imageType == "background" ? "Выберите фон" : "Выберите персонажа",
+                        AllowMultiple = false,
+                        FileTypeFilter = new[]
+                        {
+                            new Avalonia.Platform.Storage.FilePickerFileType("Картинки")
+                            {
+                                Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" }
+                            }
+                        }
+                    });
+
+                    if (files != null && files.Count > 0)
+                    {
+                        // Получаем локальный путь к файлу на жестком диске
+                        string? selectedFilePath = files[0].TryGetLocalPath();
+
+                        if (!string.IsNullOrEmpty(selectedFilePath))
+                        {
+                            
+                            string? newShortPath = ImageHelper.CopyImageToAssets(selectedFilePath);
+
+                            if (newShortPath != null)
+                            {
+                                if (imageType == "background")
+                                {
+                                    SelectedScene.PathToBackground = newShortPath;
+                                }
+                                else if (imageType == "sprite")
+                                {
+                                    SelectedScene.FirstSprite = newShortPath;
+                                }
+
+                                this.RaisePropertyChanged(nameof(SelectedScene));
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка при выборе файла: {ex.Message}");
+            }
+        }
+
+        public void RemoveSprite()
+        {
+            if (SelectedScene != null)
+            {
+                if (SelectedScene.PathToSprites != null)
+                {
+                    SelectedScene.PathToSprites.Clear();
+                }
+                this.RaisePropertyChanged(nameof(SelectedScene));
             }
         }
     }
