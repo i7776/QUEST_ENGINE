@@ -7,6 +7,7 @@ using ReactiveUI;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -28,6 +29,7 @@ namespace QuestEngine.ViewModels
         private string _playerPasswordInput;
         private Selection _selectedSelection;
         private Stack<int> _sceneHistory = new Stack<int>();
+        private string? _selectedQuestPath;
 
         public bool IsMenuVisible
         {
@@ -113,6 +115,14 @@ namespace QuestEngine.ViewModels
         }
         public bool CanGoBack => _sceneHistory.Count > 0;
 
+        public ObservableCollection<string> AvailableQuests { get; } = new ObservableCollection<string>();
+
+        public string? SelectedQuestPath
+        {
+            get => _selectedQuestPath;
+            set => this.RaiseAndSetIfChanged(ref _selectedQuestPath, value);
+        }
+
 
         public MainWindowViewModel()
         {
@@ -121,24 +131,37 @@ namespace QuestEngine.ViewModels
             IsEditorActive = false;
             _questService = new QuestServices();
             _aiService = new OllamaService();
-            BaseScenes.Clear();
+            RefreshQuestsList();
+        }
+
+        public void RefreshQuestsList()
+        {
             try
             {
-                _currQuest = _questService.LoadQuest("quest.json");
-                foreach (var scene in _currQuest.Scenes)
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string questsDir = Path.Combine(baseDir, "Quests");
+
+                if (!Directory.Exists(questsDir))
                 {
-                    BaseScenes.Add(scene);
+                    Directory.CreateDirectory(questsDir);
                 }
-                CurrScene = _questService.GetScenebyId(_currQuest, _currQuest.StartId);
+
+                AvailableQuests.Clear();
+
+                var files = Directory.GetFiles(questsDir, "*.json");
+                foreach (var file in files)
+                {
+                    AvailableQuests.Add(Path.GetFileName(file));
+                }
+
+                if (AvailableQuests.Count > 0)
+                {
+                    SelectedQuestPath = AvailableQuests[0];
+                }
             }
             catch (Exception ex)
             {
-                _currQuest = _questService.GetQuest();
-                foreach (var scene in _currQuest.Scenes)
-                {
-                    BaseScenes.Add(scene);
-                }
-                CurrScene = _questService.GetScenebyId(_currQuest, 1);
+                Console.WriteLine($"Ошибка сканирования квестов: {ex.Message}");
             }
         }
 
@@ -176,13 +199,10 @@ namespace QuestEngine.ViewModels
 
         public void GoBack()
         {
-            // Если в истории есть хотя бы одна запись
             if (_sceneHistory.Count > 0)
             {
-                // Достаем последний сохраненный ID и удаляем его из истории
                 int previousSceneId = _sceneHistory.Pop();
 
-                // Переходим на эту сцену (без сохранения её в историю снова!)
                 var prevScene = _questService.GetScenebyId(_currQuest, previousSceneId);
                 if (prevScene != null)
                 {
@@ -288,33 +308,77 @@ namespace QuestEngine.ViewModels
 
         public void SaveQuest()
         {
-            _questService.SaveQuest(_currQuest, "quest.json");
+            if (string.IsNullOrEmpty(SelectedQuestPath)) return;
+
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
+
+            _questService.SaveQuest(_currQuest, fullPath);
         }
+
 
         public void StartGame()
         {
-            _sceneHistory.Clear();
-            this.RaisePropertyChanged(nameof(CanGoBack));
-            IsMenuVisible = false;
-            IsGameActive = true;
-            if (CurrScene is AiScene aiScene)
+            if (string.IsNullOrEmpty(SelectedQuestPath)) return;
+
+            try
             {
-                IsSecretUnlocked = !aiScene.IsQuestMode;
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
+
+                _currQuest = _questService.LoadQuest(fullPath);
+
+                _sceneHistory.Clear();
+                this.RaisePropertyChanged(nameof(CanGoBack));
+
+                IsMenuVisible = false;
+                IsGameActive = true;
+
+                CurrScene = _questService.GetScenebyId(_currQuest, _currQuest.StartId);
+
+                if (CurrScene is AiScene aiScene)
+                    IsSecretUnlocked = !aiScene.IsQuestMode;
+                else
+                    IsSecretUnlocked = false;
+
+                this.RaisePropertyChanged(nameof(CurrBackground));
+                this.RaisePropertyChanged(nameof(CurrSprite));
             }
-            else
+            catch (Exception ex)
             {
-                IsSecretUnlocked = false;
+                Console.WriteLine($"Ошибка запуска игры: {ex.Message}");
             }
         }
 
         public void OpenEditor()
         {
-            IsMenuVisible = false;
-            IsEditorActive = true;
+            if (string.IsNullOrEmpty(SelectedQuestPath)) return;
+
+            try
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
+
+                _currQuest = _questService.LoadQuest(fullPath);
+
+                BaseScenes.Clear();
+                foreach (var scene in _currQuest.Scenes)
+                {
+                    BaseScenes.Add(scene);
+                }
+
+                IsMenuVisible = false;
+                IsEditorActive = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка запуска редактора: {ex.Message}");
+            }
         }
 
         public void BackToMenu()
         {
+            RefreshQuestsList();
             IsMenuVisible = true;
             IsGameActive = false;
             IsEditorActive = false;
@@ -428,6 +492,39 @@ namespace QuestEngine.ViewModels
                     SelectedScene.PathToSprites.Clear();
                 }
                 this.RaisePropertyChanged(nameof(SelectedScene));
+            }
+        }
+
+        public void CreateNewQuest()
+        {
+            try
+            {
+                string fileName = $"new_quest_{DateTime.Now.Ticks}.json";
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string fullPath = Path.Combine(baseDir, "Quests", fileName);
+
+                Quest newQuest = new Quest
+                {
+                    Title = "Новое приключение",
+                    StartId = 1
+                };
+
+                newQuest.Scenes.Add(new StoryScene
+                {
+                    Id = 1,
+                    Title = "Стартовая сцена",
+                    Text = "Начало вашего нового приключения. Опишите сюжет здесь!"
+                });
+
+                _questService.SaveQuest(newQuest, fullPath);
+
+                RefreshQuestsList();
+
+                SelectedQuestPath = fileName;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка создания квеста: {ex.Message}");
             }
         }
     }
