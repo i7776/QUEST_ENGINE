@@ -97,14 +97,13 @@
             
             <TextBlock Text="Выберите сценарий квеста:" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,5"/>
             
-            <!-- Красивая рамка вокруг списка найденных файлов -->
+            <!-- Рамка со списком квестов -->
             <Border Background="#22FFFFFF" CornerRadius="8" Padding="5" Margin="0,0,0,15">
                 <ListBox ItemsSource="{Binding AvailableQuests}" 
                          SelectedItem="{Binding SelectedQuestPath, Mode=TwoWay}" 
                          Height="120" Background="Transparent">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <!-- Каждая строчка будет иметь красивую иконку свитка -->
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="📜" Foreground="Gold"/>
                                 <TextBlock Text="{Binding}" Foreground="White" FontWeight="SemiBold"/>
@@ -114,12 +113,19 @@
                 </ListBox>
             </Border>
 
+            <!-- Кнопка создания нового квеста -->
             <Button Content="✨ Создать новый квест" 
                     Command="{Binding CreateNewQuest}" 
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" 
                     Padding="12" FontSize="16" Background="#4400FFFF"/>
 
-            <!-- Кнопки запуска (активируются только когда выбран файл: SelectedQuestPath != null) -->
+            <Button Content="❌ Удалить квест" 
+                        Command="{Binding DeleteSelectedQuest}" 
+                        IsEnabled="{Binding SelectedQuestPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" 
+                        Background="DarkRed"  Padding="12" FontSize="16" Foreground="White" />
+
+            <!-- Кнопки запуска -->
             <Button Content="Начать приключение" 
                     Command="{Binding StartGame}" 
                     IsEnabled="{Binding SelectedQuestPath, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -138,7 +144,7 @@
             <Image Source="{Binding CurrBackground}" Stretch="UniformToFill"/>
             <Image Source="{Binding CurrSprite}" Height="380" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,150"/>
             
-            <!-- Панель с системными кнопками в верхнем углу -->
+            <!-- Панель системных кнопок -->
             <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="15" Spacing="10">
                 <Button Content="⛺ В меню" Command="{Binding BackToMenu}" Background="#88000000" Foreground="White" Padding="10,5"/>
                 <Button Content="↩ Шаг назад" Command="{Binding GoBack}" IsVisible="{Binding CanGoBack}" Background="#88000000" Foreground="White" Padding="10,5"/>
@@ -175,160 +181,164 @@
                 <Button Content="🚪 Назад в меню" Command="{Binding BackToMenu}" Background="DarkRed" Foreground="White" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
             </StackPanel>
 
-            <!-- ПРАВАЯ КОЛОНКА (ЛОКАЛЬНЫЕ ШАБЛОНЫ РЕДАКТИРОВАНИЯ) -->
+            <!-- ПРАВАЯ КОЛОНКА (ОБЩИЕ НАСТРОЙКИ И ЛОКАЛЬНЫЕ ШАБЛОНЫ) -->
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                <ContentControl Content="{Binding SelectedScene}">
-                    <ContentControl.DataTemplates>
-                        
-                        <!-- 1. Шаблон редактирования обычной Сюжетной сцены -->
-                        <DataTemplate DataType="models:StoryScene">
-                            <StackPanel Margin="20">
-                                <TextBlock Text="Редактирование сюжетной сцены:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                <StackPanel Margin="20">
+                    
+                    <!-- 1. ГЛОБАЛЬНЫЙ БЛОК НАСТРОЕК ПРОЕКТА (ТЕПЕРЬ ТУТ ВСЁ РАБОТАЕТ БЕЗ ОШИБОК!) -->
+                    <Border Background="#22FFFFFF" CornerRadius="8" Padding="15" Margin="0,0,0,25">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="⚙️ НАСТРОЙКИ ТЕКУЩЕГО ПРОЕКТА:" FontWeight="Bold" Foreground="Gold" FontSize="14"/>
+                            
+                            <Grid ColumnDefinitions="*, *">
+                                <!-- Поле 1: Название квеста внутри игры -->
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="Название игры (квеста):" FontSize="12" Foreground="LightGray" Margin="0,0,0,5"/>
+                                    <TextBox Text="{Binding QuestTitle, Mode=TwoWay}" Watermark="Моя игра"/>
+                                </StackPanel>
                                 
-                                <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
-                                
-                                <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
+                                <!-- Поле 2: Имя файла на диске -->
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <TextBlock Text="Имя файла на диске (.json):" FontSize="12" Foreground="LightGray" Margin="0,0,0,5"/>
+                                    <TextBox Text="{Binding QuestFileNameInput, Mode=TwoWay}" Watermark="quest.json"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
 
-                                <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
-                                    <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
-                                    <Button Grid.Column="1" Content="📁 Обзор..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="background"/>
-                                </Grid>
+                    <!-- 2. ДИНАМИЧЕСКИЙ ШАБЛОН РЕДАКТИРОВАНИЯ ВЫБРАННОЙ СЦЕНЫ -->
+                    <ContentControl Content="{Binding SelectedScene}">
+                        <ContentControl.DataTemplates>
+                            
+                            <!-- Шаблон сюжетной сцены -->
+                            <DataTemplate DataType="models:StoryScene">
+                                <StackPanel>
+                                    <TextBlock Text="Редактирование сюжетной сцены:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                                    
+                                    <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                    
+                                    <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
-                                <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
-                                    <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
-    
-                                    <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." 
-                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
-                                            CommandParameter="sprite" Margin="0,0,5,0"/>
-            
-                                    <Button Grid.Column="2" Content="❌" 
-                                            Command="{Binding $parent[Window].DataContext.RemoveSprite}" 
-                                            Background="DarkRed" Foreground="White"/>
-                                </Grid>
+                                    <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
+                                        <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="1" Content="📁 Обзор..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="background"/>
+                                    </Grid>
 
-                                <!-- РЕДАКТОР КНОПОК ВЫБОРА -->
-                                <Border Background="#22FFFFFF" CornerRadius="5" Padding="10" Margin="0,10,0,0">
-                                    <StackPanel>
-                                        <TextBlock Text="Кнопки выбора (переходы):" FontWeight="Bold" Foreground="Gold" Margin="0,0,0,10"/>
-                                        
-                                        <!-- Список кнопок сцены -->
-                                        <ListBox ItemsSource="{Binding Selection}" 
-                                                 SelectedItem="{Binding $parent[Window].DataContext.SelectedSelection, Mode=TwoWay}"
-                                                 Height="100" Margin="0,0,0,10">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Name}" />
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
+                                    <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
+                                        <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="sprite" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="2" Content="❌" Command="{Binding $parent[Window].DataContext.RemoveSprite}" Background="DarkRed" Foreground="White"/>
+                                    </Grid>
 
-                                        <!-- Панель редактирования ВЫБРАННОЙ кнопки -->
-                                        <Border IsVisible="{Binding $parent[Window].DataContext.SelectedSelection, Converter={x:Static ObjectConverters.IsNotNull}}" 
-                                                Margin="0,0,0,10" Background="#33000000" Padding="10" CornerRadius="5">
-                                            <StackPanel>
-                                                <TextBlock Text="Текст на кнопке:" Foreground="LightGray" FontSize="12"/>
-                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.Name, Mode=TwoWay}" Margin="0,2,0,10"/>
-                                                
-                                                <TextBlock Text="ID сцены, куда ведет кнопка:" Foreground="LightGray" FontSize="12"/>
-                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.NextSceneId, Mode=TwoWay}"/>
-                                            </StackPanel>
-                                        </Border>
+                                    <!-- РЕДАКТОР КНОПОК ВЫБОРА -->
+                                    <Border Background="#22FFFFFF" CornerRadius="5" Padding="10" Margin="0,10,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Кнопки выбора (переходы):" FontWeight="Bold" Foreground="Gold" Margin="0,0,0,10"/>
+                                            
+                                            <ListBox ItemsSource="{Binding Selection}" 
+                                                     SelectedItem="{Binding $parent[Window].DataContext.SelectedSelection, Mode=TwoWay}"
+                                                     Height="100" Margin="0,0,0,10">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Name}" />
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
 
-                                        <!-- Кнопки добавления/удаления выбора -->
-                                        <Grid ColumnDefinitions="*, *">
-                                            <Button Grid.Column="0" Content="Добавить выбор" Command="{Binding $parent[Window].DataContext.AddSelection}" HorizontalAlignment="Stretch" Margin="0,0,5,0"/>
-                                            <Button Grid.Column="1" Content="Удалить выбор" Command="{Binding $parent[Window].DataContext.RemoveSelection}" Background="DarkRed" Foreground="White" HorizontalAlignment="Stretch" Margin="5,0,0,0"/>
-                                        </Grid>
-                                    </StackPanel>
-                                </Border>
+                                            <!-- Панель редактирования ВЫБРАННОЙ кнопки -->
+                                            <Border IsVisible="{Binding $parent[Window].DataContext.SelectedSelection, Converter={x:Static ObjectConverters.IsNotNull}}" 
+                                                    Margin="0,0,0,10" Background="#33000000" Padding="10" CornerRadius="5">
+                                                <StackPanel>
+                                                    <TextBlock Text="Текст на кнопке:" Foreground="LightGray" FontSize="12"/>
+                                                    <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.Name, Mode=TwoWay}" Margin="0,2,0,10"/>
+                                                    
+                                                    <TextBlock Text="ID сцены, куда ведет кнопка:" Foreground="LightGray" FontSize="12"/>
+                                                    <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.NextSceneId, Mode=TwoWay}"/>
+                                                </StackPanel>
+                                            </Border>
 
-                            </StackPanel>
-                        </DataTemplate>
+                                            <Grid ColumnDefinitions="*, *">
+                                                <Button Grid.Column="0" Content="Добавить выбор" Command="{Binding $parent[Window].DataContext.AddSelection}" HorizontalAlignment="Stretch" Margin="0,0,5,0"/>
+                                                <Button Grid.Column="1" Content="Удалить выбор" Command="{Binding $parent[Window].DataContext.RemoveSelection}" Background="DarkRed" Foreground="White" HorizontalAlignment="Stretch" Margin="5,0,0,0"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
 
-                        <!-- 2. Шаблон редактирования AI сцены -->
-                        <DataTemplate DataType="models:AiScene">
-                            <StackPanel Margin="20">
-                                <TextBlock Text="Редактирование AI сцены:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
-                                
-                                <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
-                                
-                                <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
+                            <!-- 2. Шаблон редактирования AI сцены -->
+                            <DataTemplate DataType="models:AiScene">
+                                <StackPanel>
+                                    <TextBlock Text="Редактирование AI сцены:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                                    
+                                    <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                    
+                                    <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
-                                <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
-                                    <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
-                                    <Button Grid.Column="1" Content="📁 Обзор..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="background"/>
-                                </Grid>
+                                    <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
+                                        <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="1" Content="📁 Обзор..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="background"/>
+                                    </Grid>
 
-                                <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
-                                    <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
-    
-                                    <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." 
-                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
-                                            CommandParameter="sprite" Margin="0,0,5,0"/>
-            
-                                    <Button Grid.Column="2" Content="❌" 
-                                            Command="{Binding $parent[Window].DataContext.RemoveSprite}" 
-                                            Background="DarkRed" Foreground="White"/>
-                                </Grid>
+                                    <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
+                                        <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="sprite" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="2" Content="❌" Command="{Binding $parent[Window].DataContext.RemoveSprite}" Background="DarkRed" Foreground="White"/>
+                                    </Grid>
 
-                                <TextBlock Text="Системный промпт (Для ИИ-персонажа):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding SystemPrompt, Mode=TwoWay}" AcceptsReturn="True" Height="80" Margin="0,0,0,15"/>
+                                    <TextBlock Text="Системный промпт (Для ИИ-персонажа):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding SystemPrompt, Mode=TwoWay}" AcceptsReturn="True" Height="80" Margin="0,0,0,15"/>
 
-                                <CheckBox Content="Режим квеста (требуется кодовое слово)" IsChecked="{Binding IsQuestMode, Mode=TwoWay}" Foreground="White" Margin="0,0,0,15"/>
+                                    <CheckBox Content="Режим квеста (требуется кодовое слово)" IsChecked="{Binding IsQuestMode, Mode=TwoWay}" Foreground="White" Margin="0,0,0,15"/>
 
-                                <TextBlock Text="ID следующей сцены после разговора:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding NextSceneId, Mode=TwoWay}" Margin="0,0,0,15"/>
-                            </StackPanel>
-                        </DataTemplate>
+                                    <TextBlock Text="ID следующей сцены после разговора:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding NextSceneId, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                </StackPanel>
+                            </DataTemplate>
 
-                        <!-- 3. Шаблон редактирования сцены ввода Пароля -->
-                        <DataTemplate DataType="models:PasswordScene">
-                            <StackPanel Margin="20">
-                                <TextBlock Text="Редактирование сцены с паролем:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
-                                
-                                <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
-                                
-                                <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
+                            <!-- 3. Шаблон редактирования сцены ввода Пароля -->
+                            <DataTemplate DataType="models:PasswordScene">
+                                <StackPanel>
+                                    <TextBlock Text="Редактирование сцены с паролем:" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" Foreground="White"/>
+                                    
+                                    <TextBlock Text="Название сцены (для списка):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding Title, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                    
+                                    <TextBlock Text="Текст сцены (диалог):" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" Height="100" Margin="0,0,0,15"/>
 
-                                <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
-                                    <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
-                                    <Button Grid.Column="1" Content="📁 Обзор..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="background"/>
-                                </Grid>
+                                    <TextBlock Text="Путь к картинке фона:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,15">
+                                        <TextBox Grid.Column="0" Text="{Binding PathToBackground, Mode=TwoWay}" Watermark="Assets/forest.jpg" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="1" Content="📁 Обзор..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="background"/>
+                                    </Grid>
 
-                                <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
-                                    <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
-    
-                                    <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." 
-                                            Command="{Binding $parent[Window].DataContext.SelectImage}" 
-                                            CommandParameter="sprite" Margin="0,0,5,0"/>
-            
-                                    <Button Grid.Column="2" Content="❌" 
-                                            Command="{Binding $parent[Window].DataContext.RemoveSprite}" 
-                                            Background="DarkRed" Foreground="White"/>
-                                </Grid>
+                                    <TextBlock Text="Путь к спрайту персонажа:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,15">
+                                        <TextBox Grid.Column="0" Text="{Binding FirstSprite, Mode=TwoWay}" Watermark="Без персонажа" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="1" Content="🙎‍♂️ Выбрать..." Command="{Binding $parent[Window].DataContext.SelectImage}" CommandParameter="sprite" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="2" Content="❌" Command="{Binding $parent[Window].DataContext.RemoveSprite}" Background="DarkRed" Foreground="White"/>
+                                    </Grid>
 
-                                <TextBlock Text="Правильный пароль для прохода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding CorrectPassword, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                    <TextBlock Text="Правильный пароль для прохода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding CorrectPassword, Mode=TwoWay}" Margin="0,0,0,15"/>
 
-                                <TextBlock Text="ID следующей сцены после верного ввода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
-                                <TextBox Text="{Binding NextSceneId, Mode=TwoWay}" Margin="0,0,0,15"/>
-                            </StackPanel>
-                        </DataTemplate>
-                        
-                    </ContentControl.DataTemplates>
-                </ContentControl>
+                                    <TextBlock Text="ID следующей сцены после верного ввода:" Margin="0,0,0,5" FontWeight="Bold" Foreground="White"/>
+                                    <TextBox Text="{Binding NextSceneId, Mode=TwoWay}" Margin="0,0,0,15"/>
+                                </StackPanel>
+                            </DataTemplate>
+                            
+                        </ContentControl.DataTemplates>
+                    </ContentControl>
+                </StackPanel>
             </ScrollViewer>
         </Grid>
     </Grid>

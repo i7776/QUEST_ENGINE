@@ -30,6 +30,7 @@ namespace QuestEngine.ViewModels
         private Selection _selectedSelection;
         private Stack<int> _sceneHistory = new Stack<int>();
         private string? _selectedQuestPath;
+        private string _questFileNameInput = string.Empty;
 
         public bool IsMenuVisible
         {
@@ -134,6 +135,61 @@ namespace QuestEngine.ViewModels
             RefreshQuestsList();
         }
 
+        public string QuestTitle
+        {
+            get => _currQuest?.Title  ?? ""; 
+            set 
+            {
+                if (_currQuest != null && _currQuest.Title != value)
+                {
+                    _currQuest.Title = value;
+                    this.RaisePropertyChanged(nameof(QuestTitle));
+                }
+            }
+        }
+
+        public string? QuestFile
+        {
+            get => SelectedQuestPath;
+            set
+            {
+                if (string.IsNullOrEmpty(SelectedQuestPath) || string.IsNullOrEmpty(value) || SelectedQuestPath == value) return;
+
+                string newName = value;
+
+                if (!newName.EndsWith(".json", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    newName += ".json";
+                }
+
+                try
+                {
+                    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                    string oldPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
+                    string newPath = Path.Combine(baseDir, "Quests", newName);
+
+                    if (File.Exists(oldPath) && !File.Exists(newPath))
+                    {
+                        File.Move(oldPath, newPath);
+                        SelectedQuestPath = newName;
+                        RefreshQuestsList();
+                    }
+
+                }
+
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Ошибка физического переименования файла: {ex.Message}");
+                }
+            }
+        }
+
+        public string QuestFileNameInput
+        {
+            get => _questFileNameInput;
+            set => this.RaiseAndSetIfChanged(ref _questFileNameInput, value);
+        }
+
         public void RefreshQuestsList()
         {
             try
@@ -156,7 +212,14 @@ namespace QuestEngine.ViewModels
 
                 if (AvailableQuests.Count > 0)
                 {
-                    SelectedQuestPath = AvailableQuests[0];
+                    if (string.IsNullOrEmpty(SelectedQuestPath) || !AvailableQuests.Contains(SelectedQuestPath))
+                    {
+                        SelectedQuestPath = AvailableQuests[0];
+                    }
+                }
+                else
+                {
+                    SelectedQuestPath = null;
                 }
             }
             catch (Exception ex)
@@ -308,12 +371,38 @@ namespace QuestEngine.ViewModels
 
         public void SaveQuest()
         {
-            if (string.IsNullOrEmpty(SelectedQuestPath)) return;
+            if (string.IsNullOrEmpty(SelectedQuestPath) || string.IsNullOrEmpty(QuestFileNameInput)) return;
 
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
+            string oldPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
 
-            _questService.SaveQuest(_currQuest, fullPath);
+            string newName = QuestFileNameInput;
+            if (!newName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                newName += ".json";
+            }
+
+            string newPath = Path.Combine(baseDir, "Quests", newName);
+
+            try
+            {
+                if (SelectedQuestPath != newName)
+                {
+                    if (File.Exists(oldPath) && !File.Exists(newPath))
+                    {
+                        File.Move(oldPath, newPath);
+                        SelectedQuestPath = newName; 
+                    }
+                }
+
+                _questService.SaveQuest(_currQuest, newPath);
+
+                RefreshQuestsList();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка сохранения квеста: {ex.Message}");
+            }
         }
 
 
@@ -367,8 +456,12 @@ namespace QuestEngine.ViewModels
                     BaseScenes.Add(scene);
                 }
 
+                QuestFileNameInput = SelectedQuestPath;
+
                 IsMenuVisible = false;
                 IsEditorActive = true;
+
+                this.RaisePropertyChanged(nameof(QuestTitle));
             }
             catch (Exception ex)
             {
@@ -527,5 +620,29 @@ namespace QuestEngine.ViewModels
                 Console.WriteLine($"Ошибка создания квеста: {ex.Message}");
             }
         }
+
+        public void DeleteSelectedQuest()
+        {
+            if (string.IsNullOrEmpty(SelectedQuestPath)) return;
+
+            try
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
+
+                if (File.Exists(fullPath))
+                {
+                    File.Delete(fullPath);
+                }
+
+                SelectedQuestPath = null;
+                RefreshQuestsList();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка удаления квеста: {ex.Message}");
+            }
+        }
+
     }
 }
