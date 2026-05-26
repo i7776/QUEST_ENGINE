@@ -10,6 +10,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 
 namespace QuestEngine.ViewModels
 {
@@ -51,6 +52,7 @@ namespace QuestEngine.ViewModels
         private bool _isDraftApproveFillStoryVisible = false;
         private bool _isDraftApprovePasswordVisible = false;
         private bool _isDraftApproveAiVisible = false;
+        private bool _isGraphVisible = true;
 
 
         public bool IsMenuVisible
@@ -80,6 +82,11 @@ namespace QuestEngine.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _selectedScene, value);
 
+                IsDraftVisible = false;
+                DraftComment = string.Empty;
+                DraftChoiceText = string.Empty;
+                DraftSceneText = string.Empty;
+
                 ParentScenes.Clear();
                 if (value != null && _currQuest != null && _currQuest.Scenes != null)
                 {
@@ -103,8 +110,7 @@ namespace QuestEngine.ViewModels
                     }
                 }
 
-                IsParentSelectorVisible = ParentScenes.Count > 1;
-
+                IsParentSelectorVisible = ParentScenes.Count > 1 && value is not EndScene;
                 ActiveParentScene = ParentScenes.FirstOrDefault();
             }
         }
@@ -335,6 +341,14 @@ namespace QuestEngine.ViewModels
             set => this.RaiseAndSetIfChanged(ref _isParentSelectorVisible, value);
         }
 
+        public bool IsGraphVisible
+        {
+            get => _isGraphVisible;
+            set => this.RaiseAndSetIfChanged(ref _isGraphVisible, value);
+        }
+
+        public ObservableCollection<GraphLink> GraphLinks { get; } = new ObservableCollection<GraphLink>();
+
         public void RefreshQuestsList()
         {
             try
@@ -484,14 +498,28 @@ namespace QuestEngine.ViewModels
             int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
             StoryScene newStoryScene = new StoryScene();
             newStoryScene.Id = uniqueId;
+            newStoryScene.Title = $"Новая сцена {uniqueId}";
+            newStoryScene.Text = "Описание новой сюжетной сцены..."; // Задаем стартовый текст
 
             newStoryScene.Selection = new ObservableCollection<Selection>
+    {
+        new Selection { Name = "Идти дальше", NextSceneId = uniqueId + 1 }
+    };
+
+            if (SelectedScene is StoryScene currentStoryScene && currentStoryScene.Selection != null)
             {
-                new Selection { Name = "Идти дальше", NextSceneId = uniqueId + 1 }
-            };
+                var defaultSelection = currentStoryScene.Selection.FirstOrDefault(sel => sel.Name == "Идти дальше" || sel.NextSceneId == currentStoryScene.Id + 1);
+                if (defaultSelection != null)
+                {
+                    defaultSelection.NextSceneId = uniqueId;
+                }
+            }
 
             _currQuest.Scenes.Add(newStoryScene);
             BaseScenes.Add(newStoryScene);
+
+            SelectedScene = newStoryScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            CalculateGraphCoordinates();
         }
 
         public void AddAiScene()
@@ -499,11 +527,26 @@ namespace QuestEngine.ViewModels
             int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
             AiScene newAiScene = new AiScene();
             newAiScene.Id = uniqueId;
+            newAiScene.Title = $"Персонаж {uniqueId}";
             newAiScene.SystemPrompt = "Ты персонаж. Отвечай коротко. Отвечай строго на русском языке!";
             newAiScene.Text = "Новая AI сцена. Опишите здесь, как игрок встречает персонажа.";
             newAiScene.IsQuestMode = false;
+            newAiScene.NextSceneId = uniqueId + 1;
+
+            if (SelectedScene is StoryScene currentStoryScene && currentStoryScene.Selection != null)
+            {
+                var defaultSelection = currentStoryScene.Selection.FirstOrDefault(sel => sel.Name == "Идти дальше" || sel.NextSceneId == currentStoryScene.Id + 1);
+                if (defaultSelection != null)
+                {
+                    defaultSelection.NextSceneId = uniqueId;
+                }
+            }
+
             _currQuest.Scenes.Add(newAiScene);
             BaseScenes.Add(newAiScene);
+
+            SelectedScene = newAiScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            CalculateGraphCoordinates();
         }
 
         public void AddPasswordScene()
@@ -511,14 +554,52 @@ namespace QuestEngine.ViewModels
             int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
             PasswordScene newPassScene = new PasswordScene();
             newPassScene.Id = uniqueId;
-            newPassScene.Title = "Новая дверь с паролем";
+            newPassScene.Title = $"Дверь {uniqueId}";
             newPassScene.CorrectPassword = "ПАРОЛЬ";
             newPassScene.Text = "Эта дверь заперта. Введите пароль для прохода.";
-            newPassScene.NextSceneId = 1;
+            newPassScene.NextSceneId = uniqueId + 1;
+
+            if (SelectedScene is StoryScene currentStoryScene && currentStoryScene.Selection != null)
+            {
+                var defaultSelection = currentStoryScene.Selection.FirstOrDefault(sel => sel.Name == "Идти дальше" || sel.NextSceneId == currentStoryScene.Id + 1);
+                if (defaultSelection != null)
+                {
+                    defaultSelection.NextSceneId = uniqueId;
+                }
+            }
 
             _currQuest.Scenes.Add(newPassScene);
             BaseScenes.Add(newPassScene);
+
+            SelectedScene = newPassScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            CalculateGraphCoordinates();
         }
+
+        public void AddEndScene()
+        {
+            int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
+            EndScene newEndScene = new EndScene();
+            newEndScene.Id = uniqueId;
+            newEndScene.Title = $"Финал {uniqueId}";
+            newEndScene.Text = "Поздравляем! Вы успешно завершили это приключение!";
+
+            if (SelectedScene is StoryScene currentStoryScene && currentStoryScene.Selection != null)
+            {
+                var defaultSelection = currentStoryScene.Selection.FirstOrDefault(sel => sel.Name == "Идти дальше" || sel.NextSceneId == currentStoryScene.Id + 1);
+                if (defaultSelection != null)
+                {
+                    defaultSelection.NextSceneId = uniqueId;
+                }
+            }
+
+            _currQuest.Scenes.Add(newEndScene);
+            BaseScenes.Add(newEndScene);
+
+            SelectedScene = newEndScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            CalculateGraphCoordinates();
+        }
+
+
 
         public void RemoveSelectedScene()
         {
@@ -549,6 +630,8 @@ namespace QuestEngine.ViewModels
                     passwordScene.NextSceneId = 1;
                 }
             }
+
+            CalculateGraphCoordinates();
         }
 
         public void SaveQuest()
@@ -645,6 +728,8 @@ namespace QuestEngine.ViewModels
                 IsEditorActive = true;
 
                 this.RaisePropertyChanged(nameof(QuestTitle));
+
+                CalculateGraphCoordinates();
             }
             catch (Exception ex)
             {
@@ -919,7 +1004,8 @@ namespace QuestEngine.ViewModels
                 }
             }
 
-            string prompt = $"Я пишу текстовый интерактивный квест.\n\n" +
+            string prompt = $"ВНИМАНИЕ: Это абсолютно новая, самостоятельная история! Полностью забудь про другие квесты, леса, мосты, конверты или старых персонажей из предыдущих сессий.\n\n" +
+                    $"Я пишу текстовый интерактивный квест под названием \"{_currQuest.Title}\".\n\n" +
                     $"{historyText}\n" +
                     $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
                     $"Придумай продолжение сюжета, которое произойдет сразу после ТЕКУЩЕЙ СЦЕНЫ.\n" +
@@ -1071,15 +1157,16 @@ namespace QuestEngine.ViewModels
                 }
             }
 
-            string prompt = $"Я пишу текстовый квест.\n\n" +
-                            $"{historyText}\n" +
-                            $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
-                            $"ТРЕБОВАНИЕ: Напиши подробный текст для сцены #{SelectedScene.Id} как прямое следствие действия \"{lastAction}\".\n" +
-                            $"ВНИМАНИЕ: Если игрок выбрал действие \"{lastAction}\", сцена должна описывать последствия ИМЕННО ЭТОГО ВЫБОРА. Категорически запрещено совершать противоположные действия (например, если игрок выбрал выбросить/выкинуть вещь, не пиши, что он её открывает!).\n" +
-                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
-                            $"ОГРАНИЧЕНИЕ ПО ОБЪЕМУ: Пиши строго коротко (не более 4-6 предложений, 1 абзац).\n" +
-                            $"Выдай ответ СТРОГО в следующем формате:\n" +
-                            $"СЦЕНА: [Текст сцены на русском языке]";
+            string prompt = $"ВНИМАНИЕ: Это абсолютно новая, самостоятельная история! Полностью забудь про другие квесты, леса, мосты, конверты или старых персонажей из предыдущих сессий.\n\n" +
+                    $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n\n" +
+                    $"{historyText}\n" +
+                    $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
+                    $"ТРЕБОВАНИЕ: Напиши подробный текст для сцены #{SelectedScene.Id} как прямое следствие действия \"{lastAction}\".\n" +
+                    $"ВНИМАНИЕ: Если игрок выбрал действие \"{lastAction}\", сцена должна описывать последствия ИМЕННО ЭТОГО ВЫБОРА. Категорически запрещено совершать противоположные действия.\n" +
+                    $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                    $"ОГРАНИЧЕНИЕ ПО ОБЪЕМУ: Пиши строго коротко (не более 4-6 предложений, 1 абзац).\n" +
+                    $"Выдай ответ СТРОГО в следующем формате:\n" +
+                    $"СЦЕНА: [Текст сцены на русском языке]";
 
             _activeDraftType = "fill_story";
             DraftSceneLabel = "Новый текст для текущей сцены:";
@@ -1123,12 +1210,13 @@ namespace QuestEngine.ViewModels
             IsAiGenerating = true;
             IsDraftVisible = false;
 
-            string prompt = $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n" +
-                            $"Придумай интересную загадку для закрытой двери (Сцена #{passwordScene.Id}).\n" +
-                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
-                            $"Выдай ответ строго на русском языке в формате:\n" +
-                            $"ЗАГАДКА: [Текст загадки или описание запертой двери на русском]\n" +
-                            $"ПАРОЛЬ: [ОДНО слово-ответ капслоком на русском языке]";
+            string prompt = $"ВНИМАНИЕ: Это абсолютно новая, самостоятельная история! Полностью забудь про другие квесты, леса, мосты, конверты или старых персонажей из предыдущих сессий.\n\n" +
+                    $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n\n" +
+                    $"Придумай интересную загадку для закрытой двери (Сцена #{passwordScene.Id}).\n" +
+                    $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                    $"Выдай ответ строго на русском языке в формате:\n" +
+                    $"ЗАГАДКА: [Текст загадки или описание запертой двери на русском]\n" +
+                    $"ПАРОЛЬ: [ОДНО слово-ответ капслоком на русском языке]";
 
             _activeDraftType = "generate_password";
             DraftChoiceLabel = "Сгенерированный правильный пароль:";
@@ -1258,15 +1346,16 @@ namespace QuestEngine.ViewModels
                 }
             }
 
-            string prompt = $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n\n" +
-                            $"{historyText}\n" +
-                            $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
-                            $"Придумай описание встречи и системный промпт (роль ИИ) для персонажа на Сцене #{aiScene.Id}.\n" +
-                            $"ВНИМАНИЕ: Сцена встречи должна СТРОГО логически следовать из предыстории квеста выше! Если в предыстории на мосту игрока встретила ЖЕНЩИНА, то создаваемый персонаж ОБЯЗАН быть этой самой женщиной! Не выдумывай новых случайных персонажей (например, стариков), если предыстория четко указывает, кто стоит перед игроком.\n" +
-                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
-                            $"Выдай ответ СТРОГО на русском языке в формате:\n" +
-                            $"ОПИСАНИЕ: [Как игрок видит этого конкретного персонажа и его первая реплика на русском]\n" +
-                            $"ИНСТРУКЦИЯ: [Короткая системная инструкция ИИ, как этот персонаж должен вести диалог в чате. Напиши её от третьего лица. В конце инструкции ОБЯЗАТЕЛЬНО допиши: 'Отвечай строго на русском языке!']";
+            string prompt = $"ВНИМАНИЕ: Это абсолютно новая, самостоятельная история! Полностью забудь про другие квесты, леса, мосты, конверты или старых персонажей из предыдущих сессий.\n\n" +
+                    $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n\n" +
+                    $"{historyText}\n" +
+                    $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
+                    $"Придумай описание встречи и системный промпт (роль ИИ) для персонажа на Сцене #{aiScene.Id}.\n" +
+                    $"ВНИМАНИЕ: Сцена встречи должна СТРОГО логически следовать из предыстории квеста выше! Не выдумывай новых случайных персонажей (например, стариков или лесные мосты), если предыстория четко указывает другую тему.\n" +
+                    $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                    $"Выдай ответ СТРОГО на русском языке в формате:\n" +
+                    $"ОПИСАНИЕ: [Как игрок видит этого конкретного персонажа и его первая реплика на русском]\n" +
+                    $"ИНСТРУКЦИЯ: [Короткая системная инструкция ИИ, как этот персонаж должен вести диалог в чате. Напиши её от третьего лица. В конце инструкции ОБЯЗАТЕЛЬНО допиши: 'Отвечай строго на русском языке!']";
 
             _activeDraftType = "generate_ai";
             DraftChoiceLabel = "Системные инструкции (Промпт персонажа):";
@@ -1438,7 +1527,6 @@ namespace QuestEngine.ViewModels
             }
         }
 
-        // --- МЕТОДЫ ПРИНЯТИЯ (ОДОБРЕНИЯ) ЧЕРНОВИКОВ НА МЕСТЕ ---
 
         public void ApproveDraft(string sceneType)
         {
@@ -1470,6 +1558,15 @@ namespace QuestEngine.ViewModels
                     NextSceneId = 1
                 };
             }
+            else if (sceneType == "end")
+            {
+                newScene = new EndScene
+                {
+                    Id = uniqueId,
+                    Title = $"Финал у сцены {storyScene.Id}",
+                    Text = DraftSceneText
+                };
+            }
             else
             {
                 newScene = new StoryScene
@@ -1498,6 +1595,8 @@ namespace QuestEngine.ViewModels
             var temp = SelectedScene;
             SelectedScene = null;
             SelectedScene = temp;
+            CalculateGraphCoordinates();
+
         }
 
         public void ApproveFillStory()
@@ -1560,5 +1659,154 @@ namespace QuestEngine.ViewModels
                 if (SelectedSelection == sel) SelectedSelection = null;
             }
         }
+
+        public void ToggleGraph()
+        {
+            IsGraphVisible = !IsGraphVisible;
+        }
+
+        public void SelectSceneFromGraph(BaseScene scene)
+        {
+            SelectedScene = scene;
+        }
+
+        public void CalculateGraphCoordinates()
+        {
+            if (_currQuest == null || _currQuest.Scenes == null || _currQuest.Scenes.Count == 0) return;
+
+            foreach (var scene in _currQuest.Scenes)
+            {
+                scene.VisualX = 0;
+                scene.VisualY = 0;
+            }
+
+            var depthDict = new Dictionary<int, int>();
+            var queue = new Queue<int>();
+
+            int startId = _currQuest.StartId;
+            depthDict[startId] = 0;
+            queue.Enqueue(startId);
+
+            while (queue.Count > 0)
+            {
+                int currentId = queue.Dequeue();
+                int currentDepth = depthDict[currentId];
+
+                var scene = _questService.GetScenebyId(_currQuest, currentId);
+                if (scene == null) continue;
+
+                var childIds = new List<int>();
+                if (scene is StoryScene storyScene && storyScene.Selection != null)
+                {
+                    foreach (var sel in storyScene.Selection)
+                    {
+                        childIds.Add(sel.NextSceneId);
+                    }
+                }
+                else if (scene is AiScene aiScene)
+                {
+                    childIds.Add(aiScene.NextSceneId);
+                }
+                else if (scene is PasswordScene passwordScene)
+                {
+                    childIds.Add(passwordScene.NextSceneId);
+                }
+
+                foreach (var childId in childIds)
+                {
+                    if (!depthDict.ContainsKey(childId))
+                    {
+                        depthDict[childId] = currentDepth + 1;
+                        queue.Enqueue(childId);
+                    }
+                }
+            }
+
+            foreach (var scene in _currQuest.Scenes)
+            {
+                if (!depthDict.ContainsKey(scene.Id))
+                {
+                    depthDict[scene.Id] = 0;
+                }
+            }
+
+            var columns = new Dictionary<int, List<BaseScene>>();
+            foreach (var scene in _currQuest.Scenes)
+            {
+                int depth = depthDict[scene.Id];
+                if (!columns.ContainsKey(depth))
+                {
+                    columns[depth] = new List<BaseScene>();
+                }
+                columns[depth].Add(scene);
+            }
+
+            double colWidth = 320;
+            double rowHeight = 140;
+
+            foreach (var pair in columns)
+            {
+                int colIndex = pair.Key;
+                var scenesInCol = pair.Value;
+
+                // Сортируем сцены внутри колонки по ID, чтобы они шли строго по порядку сверху вниз!
+                scenesInCol.Sort((a, b) => a.Id.CompareTo(b.Id));
+
+                double startY = 30;
+                for (int i = 0; i < scenesInCol.Count; i++)
+                {
+                    scenesInCol[i].VisualX = colIndex * colWidth + 20;
+                    scenesInCol[i].VisualY = i * rowHeight + startY;
+                }
+            }
+
+            GraphLinks.Clear();
+            foreach (var scene in _currQuest.Scenes)
+            {
+                var childIds = new List<int>();
+                if (scene is StoryScene storyScene && storyScene.Selection != null)
+                {
+                    foreach (var sel in storyScene.Selection)
+                    {
+                        childIds.Add(sel.NextSceneId);
+                    }
+                }
+                else if (scene is AiScene aiScene)
+                {
+                    childIds.Add(aiScene.NextSceneId);
+                }
+                else if (scene is PasswordScene passwordScene)
+                {
+                    childIds.Add(passwordScene.NextSceneId);
+                }
+
+                foreach (var childId in childIds)
+                {
+                    var childScene = _questService.GetScenebyId(_currQuest, childId);
+                    if (childScene != null)
+                    {
+                        GraphLinks.Add(new GraphLink
+                        {
+                            Start = new Point(scene.VisualX + 250, scene.VisualY + 50),
+                            End = new Point(childScene.VisualX, childScene.VisualY + 50),
+                            ArrowPos = new Point(childScene.VisualX - 8, childScene.VisualY + 50 - 5)
+                        });
+                    }
+                }
+            }
+        }
+
+        public void ApplySelectionChanges()
+        {
+            CalculateGraphCoordinates();
+        }
+    }
+    
+
+    public class GraphLink
+    {
+        public Point Start { get; set; }
+        public Point End { get; set; }
+        public Point ArrowPos { get; set; }
     }
 }
