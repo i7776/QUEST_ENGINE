@@ -31,6 +31,27 @@ namespace QuestEngine.ViewModels
         private Stack<int> _sceneHistory = new Stack<int>();
         private string? _selectedQuestPath;
         private string _questFileNameInput = string.Empty;
+        private BaseScene? _activeParentScene;
+        private bool _isParentSelectorVisible;
+
+        // Переменные черновика ИИ
+        private string _draftChoiceText = string.Empty;
+        private string _draftSceneText = string.Empty;
+        private string _draftComment = string.Empty;
+        private bool _isDraftVisible;
+        private bool _isAiGenerating;
+        private bool _isChatLoading;
+
+        // Новые переменные для гибкого управления черновиком
+        private string _activeDraftType = string.Empty; // Хранит тип текущего драфта
+        private string _draftChoiceLabel = "Текст кнопки:";
+        private string _draftSceneLabel = "Текст сцены:";
+        private bool _isDraftChoiceVisible = true;
+        private bool _isDraftApproveContinuationVisible = true;
+        private bool _isDraftApproveFillStoryVisible = false;
+        private bool _isDraftApprovePasswordVisible = false;
+        private bool _isDraftApproveAiVisible = false;
+
 
         public bool IsMenuVisible
         {
@@ -52,11 +73,42 @@ namespace QuestEngine.ViewModels
 
         public ObservableCollection<BaseScene> BaseScenes { get; } = new ObservableCollection<BaseScene>();
 
-        public BaseScene SelectedScene
+        public BaseScene? SelectedScene
         {
             get => _selectedScene;
-            set => this.RaiseAndSetIfChanged(ref _selectedScene, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _selectedScene, value);
+
+                ParentScenes.Clear();
+                if (value != null && _currQuest != null && _currQuest.Scenes != null)
+                {
+                    foreach (var scene in _currQuest.Scenes)
+                    {
+                        if (scene is StoryScene storyScene && storyScene.Selection != null)
+                        {
+                            if (storyScene.Selection.Any(sel => sel.NextSceneId == value.Id))
+                            {
+                                ParentScenes.Add(scene);
+                            }
+                        }
+                        else if (scene is AiScene aiScene && aiScene.NextSceneId == value.Id)
+                        {
+                            ParentScenes.Add(scene);
+                        }
+                        else if (scene is PasswordScene passwordScene && passwordScene.NextSceneId == value.Id)
+                        {
+                            ParentScenes.Add(scene);
+                        }
+                    }
+                }
+
+                IsParentSelectorVisible = ParentScenes.Count > 1;
+
+                ActiveParentScene = ParentScenes.FirstOrDefault();
+            }
         }
+
         public string UserInput
         {
             get => _userInput;
@@ -124,6 +176,85 @@ namespace QuestEngine.ViewModels
             set => this.RaiseAndSetIfChanged(ref _selectedQuestPath, value);
         }
 
+        // Геттеры и сеттеры для управления драфтом в XAML
+        public string DraftChoiceText
+        {
+            get => _draftChoiceText;
+            set => this.RaiseAndSetIfChanged(ref _draftChoiceText, value);
+        }
+
+        public string DraftSceneText
+        {
+            get => _draftSceneText;
+            set => this.RaiseAndSetIfChanged(ref _draftSceneText, value);
+        }
+
+        public string DraftComment
+        {
+            get => _draftComment;
+            set => this.RaiseAndSetIfChanged(ref _draftComment, value);
+        }
+
+        public bool IsDraftVisible
+        {
+            get => _isDraftVisible;
+            set => this.RaiseAndSetIfChanged(ref _isDraftVisible, value);
+        }
+
+        public bool IsAiGenerating
+        {
+            get => _isAiGenerating;
+            set => this.RaiseAndSetIfChanged(ref _isAiGenerating, value);
+        }
+
+        public bool IsChatLoading
+        {
+            get => _isChatLoading;
+            set => this.RaiseAndSetIfChanged(ref _isChatLoading, value);
+        }
+
+        public string DraftChoiceLabel
+        {
+            get => _draftChoiceLabel;
+            set => this.RaiseAndSetIfChanged(ref _draftChoiceLabel, value);
+        }
+
+        public string DraftSceneLabel
+        {
+            get => _draftSceneLabel;
+            set => this.RaiseAndSetIfChanged(ref _draftSceneLabel, value);
+        }
+
+        public bool IsDraftChoiceVisible
+        {
+            get => _isDraftChoiceVisible;
+            set => this.RaiseAndSetIfChanged(ref _isDraftChoiceVisible, value);
+        }
+
+        public bool IsDraftApproveContinuationVisible
+        {
+            get => _isDraftApproveContinuationVisible;
+            set => this.RaiseAndSetIfChanged(ref _isDraftApproveContinuationVisible, value);
+        }
+
+        public bool IsDraftApproveFillStoryVisible
+        {
+            get => _isDraftApproveFillStoryVisible;
+            set => this.RaiseAndSetIfChanged(ref _isDraftApproveFillStoryVisible, value);
+        }
+
+        public bool IsDraftApprovePasswordVisible
+        {
+            get => _isDraftApprovePasswordVisible;
+            set => this.RaiseAndSetIfChanged(ref _isDraftApprovePasswordVisible, value);
+        }
+
+        public bool IsDraftApproveAiVisible
+        {
+            get => _isDraftApproveAiVisible;
+            set => this.RaiseAndSetIfChanged(ref _isDraftApproveAiVisible, value);
+        }
+
 
         public MainWindowViewModel()
         {
@@ -137,8 +268,8 @@ namespace QuestEngine.ViewModels
 
         public string QuestTitle
         {
-            get => _currQuest?.Title  ?? ""; 
-            set 
+            get => _currQuest?.Title ?? "";
+            set
             {
                 if (_currQuest != null && _currQuest.Title != value)
                 {
@@ -188,6 +319,20 @@ namespace QuestEngine.ViewModels
         {
             get => _questFileNameInput;
             set => this.RaiseAndSetIfChanged(ref _questFileNameInput, value);
+        }
+
+        public ObservableCollection<BaseScene> ParentScenes { get; } = new ObservableCollection<BaseScene>();
+
+        public BaseScene? ActiveParentScene
+        {
+            get => _activeParentScene;
+            set => this.RaiseAndSetIfChanged(ref _activeParentScene, value);
+        }
+
+        public bool IsParentSelectorVisible
+        {
+            get => _isParentSelectorVisible;
+            set => this.RaiseAndSetIfChanged(ref _isParentSelectorVisible, value);
         }
 
         public void RefreshQuestsList()
@@ -256,9 +401,8 @@ namespace QuestEngine.ViewModels
             this.RaisePropertyChanged(nameof(CurrBackground));
             this.RaisePropertyChanged(nameof(CurrSprite));
             this.RaisePropertyChanged(nameof(CanShowHint));
-            this.RaisePropertyChanged(nameof(CanGoBack)); 
+            this.RaisePropertyChanged(nameof(CanGoBack));
         }
-
 
         public void GoBack()
         {
@@ -292,25 +436,39 @@ namespace QuestEngine.ViewModels
             {
                 _promptCount++;
                 string prompt = UserInput;
-                UserInput = "Llama думает..."; 
+                UserInput = string.Empty;
 
-                var response = await _aiService.GetResponseAsync(prompt, aiScene.SystemPrompt);
+                IsChatLoading = true;
+                string strictSystemPrompt = aiScene.SystemPrompt + "\nВАЖНО: Пиши СТРОГО на русском языке. Использование английского языка полностью запрещено!";
 
-                if (aiScene.IsQuestMode)
+                try
                 {
-                    if (response.Contains("[ОТКРЫТО]") ||
-                       response.Contains("ОТКРЫТО", StringComparison.OrdinalIgnoreCase) ||
-                       response.Contains("АБРАКАДАБРА", StringComparison.OrdinalIgnoreCase))
+                    var response = await _aiService.GetResponseAsync(prompt, strictSystemPrompt);
+
+                    if (aiScene.IsQuestMode)
                     {
-                        IsSecretUnlocked = true;
-                        response = response.Replace("[ОТКРЫТО]", "")
-                                             .Replace("[открыто]", "")
-                                             .Trim();
+                        if (response.Contains("[ОТКРЫТО]") ||
+                           response.Contains("ОТКРЫТО", StringComparison.OrdinalIgnoreCase) ||
+                           response.Contains("АБРАКАДАБРА", StringComparison.OrdinalIgnoreCase))
+                        {
+                            IsSecretUnlocked = true;
+                            response = response.Replace("[ОТКРЫТО]", "")
+                                                 .Replace("[открыто]", "")
+                                                 .Trim();
+                        }
                     }
+
+                    aiScene.Text += $"\n\nВы: {prompt}\nОтвет: {response}";
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Ошибка чата: {ex.Message}");
+                }
+                finally
+                {
+                    IsChatLoading = false;
                 }
 
-                aiScene.Text += $"\n\nВы: {prompt}\nОтвет: {response}";
-                UserInput = string.Empty;
                 var tempScene = CurrScene;
                 CurrScene = null;
                 CurrScene = tempScene;
@@ -326,18 +484,22 @@ namespace QuestEngine.ViewModels
             int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
             StoryScene newStoryScene = new StoryScene();
             newStoryScene.Id = uniqueId;
-            newStoryScene.Selection = new ObservableCollection<Selection>();
+
+            newStoryScene.Selection = new ObservableCollection<Selection>
+            {
+                new Selection { Name = "Идти дальше", NextSceneId = uniqueId + 1 }
+            };
+
             _currQuest.Scenes.Add(newStoryScene);
             BaseScenes.Add(newStoryScene);
-
         }
 
-        public  void AddAiScene()
+        public void AddAiScene()
         {
             int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
             AiScene newAiScene = new AiScene();
             newAiScene.Id = uniqueId;
-            newAiScene.SystemPrompt = "Ты персонаж. Отвечай коротко.";
+            newAiScene.SystemPrompt = "Ты персонаж. Отвечай коротко. Отвечай строго на русском языке!";
             newAiScene.Text = "Новая AI сцена. Опишите здесь, как игрок встречает персонажа.";
             newAiScene.IsQuestMode = false;
             _currQuest.Scenes.Add(newAiScene);
@@ -352,7 +514,7 @@ namespace QuestEngine.ViewModels
             newPassScene.Title = "Новая дверь с паролем";
             newPassScene.CorrectPassword = "ПАРОЛЬ";
             newPassScene.Text = "Эта дверь заперта. Введите пароль для прохода.";
-            newPassScene.NextSceneId = 1; 
+            newPassScene.NextSceneId = 1;
 
             _currQuest.Scenes.Add(newPassScene);
             BaseScenes.Add(newPassScene);
@@ -360,13 +522,33 @@ namespace QuestEngine.ViewModels
 
         public void RemoveSelectedScene()
         {
-            if (SelectedScene == null)
-            {
-                return;
-            }
+            if (SelectedScene == null) return;
+
+            int deletedId = SelectedScene.Id;
+
             _currQuest.Scenes.Remove(SelectedScene);
             BaseScenes.Remove(SelectedScene);
             SelectedScene = null;
+
+            foreach (var scene in _currQuest.Scenes)
+            {
+                if (scene is StoryScene storyScene && storyScene.Selection != null)
+                {
+                    var brokenSelections = storyScene.Selection.Where(s => s.NextSceneId == deletedId).ToList();
+                    foreach (var broken in brokenSelections)
+                    {
+                        storyScene.Selection.Remove(broken);
+                    }
+                }
+                else if (scene is AiScene aiScene && aiScene.NextSceneId == deletedId)
+                {
+                    aiScene.NextSceneId = 1;
+                }
+                else if (scene is PasswordScene passwordScene && passwordScene.NextSceneId == deletedId)
+                {
+                    passwordScene.NextSceneId = 1;
+                }
+            }
         }
 
         public void SaveQuest()
@@ -391,7 +573,7 @@ namespace QuestEngine.ViewModels
                     if (File.Exists(oldPath) && !File.Exists(newPath))
                     {
                         File.Move(oldPath, newPath);
-                        SelectedQuestPath = newName; 
+                        SelectedQuestPath = newName;
                     }
                 }
 
@@ -405,13 +587,13 @@ namespace QuestEngine.ViewModels
             }
         }
 
-
         public void StartGame()
         {
             if (string.IsNullOrEmpty(SelectedQuestPath)) return;
 
             try
             {
+                ResetDraftState();
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory;
                 string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
 
@@ -445,6 +627,7 @@ namespace QuestEngine.ViewModels
 
             try
             {
+                ResetDraftState();
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory;
                 string fullPath = Path.Combine(baseDir, "Quests", SelectedQuestPath);
 
@@ -471,6 +654,7 @@ namespace QuestEngine.ViewModels
 
         public void BackToMenu()
         {
+            ResetDraftState();
             RefreshQuestsList();
             IsMenuVisible = true;
             IsGameActive = false;
@@ -481,9 +665,9 @@ namespace QuestEngine.ViewModels
 
         public void VerifyPassword()
         {
-            if(CurrScene is PasswordScene passwordScene)
+            if (CurrScene is PasswordScene passwordScene)
             {
-                if(!string.IsNullOrEmpty(PlayerPasswordInput) && PlayerPasswordInput.Equals(passwordScene.CorrectPassword, StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrEmpty(PlayerPasswordInput) && PlayerPasswordInput.Equals(passwordScene.CorrectPassword, StringComparison.OrdinalIgnoreCase))
                 {
                     Navigate(passwordScene.NextSceneId);
                     PlayerPasswordInput = string.Empty;
@@ -497,7 +681,6 @@ namespace QuestEngine.ViewModels
                     CurrScene = tempScene;
                 }
             }
-            
         }
 
         public void AddSelection()
@@ -545,12 +728,10 @@ namespace QuestEngine.ViewModels
 
                     if (files != null && files.Count > 0)
                     {
-                        // Получаем локальный путь к файлу на жестком диске
                         string? selectedFilePath = files[0].TryGetLocalPath();
 
                         if (!string.IsNullOrEmpty(selectedFilePath))
                         {
-                            
                             string? newShortPath = ImageHelper.CopyImageToAssets(selectedFilePath);
 
                             if (newShortPath != null)
@@ -602,13 +783,18 @@ namespace QuestEngine.ViewModels
                     StartId = 1
                 };
 
-                newQuest.Scenes.Add(new StoryScene
+                var startScene = new StoryScene
                 {
                     Id = 1,
                     Title = "Стартовая сцена",
-                    Text = "Начало вашего нового приключения. Опишите сюжет здесь!"
-                });
+                    Text = "Начало вашего нового приключения. Опишите сюжет здесь!",
+                    Selection = new ObservableCollection<Selection>
+            {
+                new Selection { Name = "Идти дальше", NextSceneId = 2 }
+            }
+                };
 
+                newQuest.Scenes.Add(startScene);
                 _questService.SaveQuest(newQuest, fullPath);
 
                 RefreshQuestsList();
@@ -644,5 +830,735 @@ namespace QuestEngine.ViewModels
             }
         }
 
+
+        public async Task GenerateNextSceneWithAi()
+        {
+            if (SelectedScene == null || SelectedScene is not StoryScene storyScene) return;
+
+            IsAiGenerating = true;
+            IsDraftVisible = false;
+
+            var chronologicalPath = new List<BaseScene>();
+            var currTrace = SelectedScene;
+            var visitedIds = new HashSet<int>();
+
+            while (currTrace != null && !visitedIds.Contains(currTrace.Id))
+            {
+                chronologicalPath.Insert(0, currTrace);
+                visitedIds.Add(currTrace.Id);
+
+                if (currTrace.Id == _currQuest.StartId)
+                {
+                    break;
+                }
+
+                BaseScene? parent = null;
+                if (currTrace == SelectedScene && ActiveParentScene != null)
+                {
+                    parent = ActiveParentScene;
+                }
+                else
+                {
+                    foreach (var scene in _currQuest.Scenes)
+                    {
+                        if (scene is StoryScene parentStory && parentStory.Selection != null)
+                        {
+                            if (parentStory.Selection.Any(sel => sel.NextSceneId == currTrace.Id))
+                            {
+                                parent = scene;
+                                break;
+                            }
+                        }
+                        else if (scene is AiScene parentAi && parentAi.NextSceneId == currTrace.Id)
+                        {
+                            parent = scene;
+                            break;
+                        }
+                        else if (scene is PasswordScene parentPass && parentPass.NextSceneId == currTrace.Id)
+                        {
+                            parent = scene;
+                            break;
+                        }
+                    }
+                }
+
+                currTrace = parent;
+            }
+
+            string lastAction = "Идти дальше";
+            string historyText = "ХРОНОЛОГИЯ ВСЕХ ПРЕДЫДУЩИХ СОБЫТИЙ ИГРЫ:\n";
+            for (int i = 0; i < chronologicalPath.Count; i++)
+            {
+                var s = chronologicalPath[i];
+                string speaker = string.IsNullOrEmpty(s.CharacterName) ? "Рассказчик" : s.CharacterName;
+
+                if (i == chronologicalPath.Count - 1)
+                {
+                    historyText += $"[ТЕКУЩАЯ СЦЕНА #{s.Id} \"{s.Title}\"]\n{speaker}: \"{s.Text}\"\n";
+                }
+                else
+                {
+                    string choiceText = "Идти дальше";
+                    var nextScene = chronologicalPath[i + 1];
+                    if (s is StoryScene parentStory && parentStory.Selection != null)
+                    {
+                        var matchingSel = parentStory.Selection.FirstOrDefault(sel => sel.NextSceneId == nextScene.Id);
+                        if (matchingSel != null)
+                        {
+                            choiceText = matchingSel.Name;
+                        }
+                    }
+
+                    if (i == chronologicalPath.Count - 2)
+                    {
+                        lastAction = choiceText;
+                    }
+
+                    historyText += $"Шаг {i + 1} (Сцена #{s.Id} \"{s.Title}\") -> {speaker}: \"{s.Text}\"\n";
+                    historyText += $"Игрок выбрал действие: \"{choiceText}\" -> перешел к следующей сцене.\n\n";
+                }
+            }
+
+            string prompt = $"Я пишу текстовый интерактивный квест.\n\n" +
+                    $"{historyText}\n" +
+                    $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
+                    $"Придумай продолжение сюжета, которое произойдет сразу после ТЕКУЩЕЙ СЦЕНЫ.\n" +
+                    $"ВНИМАНИЕ: Новая сцена должна быть прямым следствием действия \"{lastAction}\". Категорически запрещено противоречить выбору игрока!\n" +
+                    $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского или любого другого языка полностью запрещено!\n" +
+                    $"ОГРАНИЧЕНИЕ ПО ОБЪЕМУ: Текст новой сцены должен быть СТРОГО КОРОТКИМ (не более 4-6 предложений!).\n" +
+                    $"Выдай ответ СТРОГО в следующем формате (без лишних слов и квадратных скобок):\n" +
+                    $"КНОПКА: [Короткий текст действия для кнопки выбора на русском, до 5 слов]\n" +
+                    $"СЦЕНА: [Текст продолжения истории на русском]";
+
+            _activeDraftType = "new_continuation";
+            DraftChoiceLabel = "Текст для будущей кнопки выбора:";
+            DraftSceneLabel = "Текст для новой сцены:";
+            IsDraftChoiceVisible = true;
+            IsDraftApproveContinuationVisible = true;
+            IsDraftApproveFillStoryVisible = false;
+            IsDraftApprovePasswordVisible = false;
+            IsDraftApproveAiVisible = false;
+
+            try
+            {
+                string response = await _aiService.GetResponseAsync(prompt, "Ты — ассистент писателя. Пиши текст ИСКЛЮЧИТЕЛЬНО НА РУССКОМ ЯЗЫКЕ, используя только кириллицу. Твоя главная задача — строго следовать последнему выбору игрока и не противоречить ему!");
+
+                string[] buttonKeywords = { "КНОПКА:", "КОНВОЙ:", "КОНПКА:", "ВЫБОР:", "ПЕРЕХОД:", "BUTTON:" };
+                int buttonIdx = -1;
+                int keywordLength = 7;
+
+                foreach (var keyword in buttonKeywords)
+                {
+                    buttonIdx = response.IndexOf(keyword, StringComparison.OrdinalIgnoreCase);
+                    if (buttonIdx != -1)
+                    {
+                        keywordLength = keyword.Length;
+                        break;
+                    }
+                }
+
+                int sceneIdx = response.IndexOf("СЦЕНА:", StringComparison.OrdinalIgnoreCase);
+
+                if (buttonIdx != -1 && sceneIdx != -1)
+                {
+                    DraftChoiceText = response.Substring(buttonIdx + keywordLength, sceneIdx - (buttonIdx + keywordLength)).Trim().Trim('[', ']');
+                    DraftSceneText = response.Substring(sceneIdx + 6).Trim().Trim('[', ']');
+                }
+                else
+                {
+                    DraftChoiceText = "Идти дальше";
+                    DraftSceneText = response;
+                }
+
+                DraftComment = string.Empty;
+                IsDraftVisible = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка генерации: {ex.Message}");
+            }
+            finally
+            {
+                IsAiGenerating = false;
+            }
+        }
+        public async Task FillCurrentSceneWithAi()
+        {
+            if (SelectedScene == null) return;
+
+            IsAiGenerating = true;
+            IsDraftVisible = false;
+
+            var chronologicalPath = new List<BaseScene>();
+            var currTrace = SelectedScene;
+            var visitedIds = new HashSet<int>();
+
+            while (currTrace != null && !visitedIds.Contains(currTrace.Id))
+            {
+                chronologicalPath.Insert(0, currTrace);
+                visitedIds.Add(currTrace.Id);
+
+                if (currTrace.Id == _currQuest.StartId)
+                {
+                    break;
+                }
+
+                BaseScene? parent = null;
+                if (currTrace == SelectedScene && ActiveParentScene != null)
+                {
+                    parent = ActiveParentScene;
+                }
+                else
+                {
+                    foreach (var scene in _currQuest.Scenes)
+                    {
+                        if (scene is StoryScene parentStory && parentStory.Selection != null)
+                        {
+                            if (parentStory.Selection.Any(sel => sel.NextSceneId == currTrace.Id))
+                            {
+                                parent = scene;
+                                break;
+                            }
+                        }
+                        else if (scene is AiScene parentAi && parentAi.NextSceneId == currTrace.Id)
+                        {
+                            parent = scene;
+                            break;
+                        }
+                        else if (scene is PasswordScene parentPass && parentPass.NextSceneId == currTrace.Id)
+                        {
+                            parent = scene;
+                            break;
+                        }
+                    }
+                }
+
+                currTrace = parent;
+            }
+
+            // Находим последнее действие игрока
+            string lastAction = "Идти дальше";
+            string historyText = "ХРОНОЛОГИЯ ВСЕХ ПРЕДЫДУЩИХ СОБЫТИЙ ИГРЫ:\n";
+            for (int i = 0; i < chronologicalPath.Count; i++)
+            {
+                var s = chronologicalPath[i];
+                string speaker = string.IsNullOrEmpty(s.CharacterName) ? "Рассказчик" : s.CharacterName;
+
+                if (i == chronologicalPath.Count - 1)
+                {
+                    historyText += $"[ТЕКУЩАЯ СЦЕНА #{s.Id} \"{s.Title}\"]\n{speaker}: \"{s.Text}\"\n";
+                }
+                else
+                {
+                    string choiceText = "Идти дальше";
+                    var nextScene = chronologicalPath[i + 1];
+                    if (s is StoryScene parentStory && parentStory.Selection != null)
+                    {
+                        var matchingSel = parentStory.Selection.FirstOrDefault(sel => sel.NextSceneId == nextScene.Id);
+                        if (matchingSel != null)
+                        {
+                            choiceText = matchingSel.Name;
+                        }
+                    }
+
+                    if (i == chronologicalPath.Count - 2)
+                    {
+                        lastAction = choiceText; // Запоминаем самое последнее действие
+                    }
+
+                    historyText += $"Шаг {i + 1} (Сцена #{s.Id} \"{s.Title}\") -> {speaker}: \"{s.Text}\"\n";
+                    historyText += $"Игрок выбрал действие: \"{choiceText}\" -> перешел к следующей сцене.\n\n";
+                }
+            }
+
+            string prompt = $"Я пишу текстовый квест.\n\n" +
+                            $"{historyText}\n" +
+                            $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
+                            $"ТРЕБОВАНИЕ: Напиши подробный текст для сцены #{SelectedScene.Id} как прямое следствие действия \"{lastAction}\".\n" +
+                            $"ВНИМАНИЕ: Если игрок выбрал действие \"{lastAction}\", сцена должна описывать последствия ИМЕННО ЭТОГО ВЫБОРА. Категорически запрещено совершать противоположные действия (например, если игрок выбрал выбросить/выкинуть вещь, не пиши, что он её открывает!).\n" +
+                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                            $"ОГРАНИЧЕНИЕ ПО ОБЪЕМУ: Пиши строго коротко (не более 4-6 предложений, 1 абзац).\n" +
+                            $"Выдай ответ СТРОГО в следующем формате:\n" +
+                            $"СЦЕНА: [Текст сцены на русском языке]";
+
+            _activeDraftType = "fill_story";
+            DraftSceneLabel = "Новый текст для текущей сцены:";
+            IsDraftChoiceVisible = false;
+            IsDraftApproveContinuationVisible = false;
+            IsDraftApproveFillStoryVisible = true;
+            IsDraftApprovePasswordVisible = false;
+            IsDraftApproveAiVisible = false;
+
+            try
+            {
+                string response = await _aiService.GetResponseAsync(prompt, "Ты — ассистент писателя. Пиши текст ИСКЛЮЧИТЕЛЬНО НА РУССКОМ ЯЗЫКЕ, используя только кириллицу. Твоя главная задача — строго следовать последнему выбору игрока и не противоречить ему!");
+
+                int sceneIdx = response.IndexOf("СЦЕНА:", StringComparison.OrdinalIgnoreCase);
+                if (sceneIdx != -1)
+                {
+                    DraftSceneText = response.Substring(sceneIdx + 6).Trim().Trim('[', ']');
+                }
+                else
+                {
+                    DraftSceneText = response.Trim();
+                }
+
+                DraftComment = string.Empty;
+                IsDraftVisible = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка заполнения сцены: {ex.Message}");
+            }
+            finally
+            {
+                IsAiGenerating = false;
+            }
+        }
+
+        public async Task GeneratePasswordSceneContentWithAi()
+        {
+            if (SelectedScene == null || SelectedScene is not PasswordScene passwordScene) return;
+
+            IsAiGenerating = true;
+            IsDraftVisible = false;
+
+            string prompt = $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n" +
+                            $"Придумай интересную загадку для закрытой двери (Сцена #{passwordScene.Id}).\n" +
+                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                            $"Выдай ответ строго на русском языке в формате:\n" +
+                            $"ЗАГАДКА: [Текст загадки или описание запертой двери на русском]\n" +
+                            $"ПАРОЛЬ: [ОДНО слово-ответ капслоком на русском языке]";
+
+            _activeDraftType = "generate_password";
+            DraftChoiceLabel = "Сгенерированный правильный пароль:";
+            DraftSceneLabel = "Текст загадки:";
+            IsDraftChoiceVisible = true;
+            IsDraftApproveContinuationVisible = false;
+            IsDraftApproveFillStoryVisible = false;
+            IsDraftApprovePasswordVisible = true;
+            IsDraftApproveAiVisible = false;
+
+            try
+            {
+                string response = await _aiService.GetResponseAsync(prompt, "Пиши текст ИСКЛЮЧИТЕЛЬНО НА РУССКОМ ЯЗЫКЕ, используя только кириллицу. Использование любых иностранных букв, слов, чешских символов (píše) или английских фраз (tells you) СТРОГО ЗАПРЕЩЕНО. Пиши чистым русским литературным языком!");
+
+                int riddleIdx = response.IndexOf("ЗАГАДКА:", StringComparison.OrdinalIgnoreCase);
+                int passIdx = response.IndexOf("ПАРОЛЬ:", StringComparison.OrdinalIgnoreCase);
+
+                if (riddleIdx != -1 && passIdx != -1)
+                {
+                    DraftSceneText = response.Substring(riddleIdx + 8, passIdx - (riddleIdx + 8)).Trim().Trim('[', ']');
+                    DraftChoiceText = response.Substring(passIdx + 7).Trim().Trim('[', ']', '.').ToUpper();
+                }
+                else
+                {
+                    DraftSceneText = response;
+                    DraftChoiceText = "ОТВЕТ";
+                }
+
+                DraftComment = string.Empty;
+                IsDraftVisible = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка генерации загадки: {ex.Message}");
+            }
+            finally
+            {
+                IsAiGenerating = false;
+            }
+        }
+
+        public async Task GenerateAiSceneContentWithAi()
+        {
+            if (SelectedScene == null || SelectedScene is not AiScene aiScene) return;
+
+            IsAiGenerating = true;
+            IsDraftVisible = false;
+
+            var chronologicalPath = new List<BaseScene>();
+            var currTrace = SelectedScene;
+            var visitedIds = new HashSet<int>();
+
+            while (currTrace != null && !visitedIds.Contains(currTrace.Id))
+            {
+                chronologicalPath.Insert(0, currTrace);
+                visitedIds.Add(currTrace.Id);
+
+                if (currTrace.Id == _currQuest.StartId)
+                {
+                    break;
+                }
+
+                BaseScene? parent = null;
+                if (currTrace == SelectedScene && ActiveParentScene != null)
+                {
+                    parent = ActiveParentScene;
+                }
+                else
+                {
+                    foreach (var scene in _currQuest.Scenes)
+                    {
+                        if (scene is StoryScene parentStory && parentStory.Selection != null)
+                        {
+                            if (parentStory.Selection.Any(sel => sel.NextSceneId == currTrace.Id))
+                            {
+                                parent = scene;
+                                break;
+                            }
+                        }
+                        else if (scene is AiScene parentAi && parentAi.NextSceneId == currTrace.Id)
+                        {
+                            parent = scene;
+                            break;
+                        }
+                        else if (scene is PasswordScene parentPass && parentPass.NextSceneId == currTrace.Id)
+                        {
+                            parent = scene;
+                            break;
+                        }
+                    }
+                }
+
+                currTrace = parent;
+            }
+
+            string lastAction = "Идти дальше";
+            string historyText = "ХРОНОЛОГИЯ ВСЕХ ПРЕДЫДУЩИХ СОБЫТИЙ ИГРЫ:\n";
+            for (int i = 0; i < chronologicalPath.Count; i++)
+            {
+                var s = chronologicalPath[i];
+                string speaker = string.IsNullOrEmpty(s.CharacterName) ? "Рассказчик" : s.CharacterName;
+
+                if (i == chronologicalPath.Count - 1)
+                {
+                    historyText += $"[ТЕКУЩАЯ СЦЕНА #{s.Id} \"{s.Title}\"]\n{speaker}: \"{s.Text}\"\n";
+                }
+                else
+                {
+                    string choiceText = "Идти дальше";
+                    var nextScene = chronologicalPath[i + 1];
+                    if (s is StoryScene parentStory && parentStory.Selection != null)
+                    {
+                        var matchingSel = parentStory.Selection.FirstOrDefault(sel => sel.NextSceneId == nextScene.Id);
+                        if (matchingSel != null)
+                        {
+                            choiceText = matchingSel.Name;
+                        }
+                    }
+
+                    if (i == chronologicalPath.Count - 2)
+                    {
+                        lastAction = choiceText;
+                    }
+
+                    historyText += $"Шаг {i + 1} (Сцена #{s.Id} \"{s.Title}\") -> {speaker}: \"{s.Text}\"\n";
+                    historyText += $"Игрок выбрал действие: \"{choiceText}\" -> перешел к следующей сцене.\n\n";
+                }
+            }
+
+            string prompt = $"Я пишу текстовый квест под названием \"{_currQuest.Title}\".\n\n" +
+                            $"{historyText}\n" +
+                            $"ПОСЛЕДНЕЕ ДЕЙСТВИЕ ИГРОКА: \"{lastAction}\".\n\n" +
+                            $"Придумай описание встречи и системный промпт (роль ИИ) для персонажа на Сцене #{aiScene.Id}.\n" +
+                            $"ВНИМАНИЕ: Сцена встречи должна СТРОГО логически следовать из предыстории квеста выше! Если в предыстории на мосту игрока встретила ЖЕНЩИНА, то создаваемый персонаж ОБЯЗАН быть этой самой женщиной! Не выдумывай новых случайных персонажей (например, стариков), если предыстория четко указывает, кто стоит перед игроком.\n" +
+                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                            $"Выдай ответ СТРОГО на русском языке в формате:\n" +
+                            $"ОПИСАНИЕ: [Как игрок видит этого конкретного персонажа и его первая реплика на русском]\n" +
+                            $"ИНСТРУКЦИЯ: [Короткая системная инструкция ИИ, как этот персонаж должен вести диалог в чате. Напиши её от третьего лица. В конце инструкции ОБЯЗАТЕЛЬНО допиши: 'Отвечай строго на русском языке!']";
+
+            _activeDraftType = "generate_ai";
+            DraftChoiceLabel = "Системные инструкции (Промпт персонажа):";
+            DraftSceneLabel = "Описание встречи с персонажем:";
+            IsDraftChoiceVisible = true;
+            IsDraftApproveContinuationVisible = false;
+            IsDraftApproveFillStoryVisible = false;
+            IsDraftApprovePasswordVisible = false;
+            IsDraftApproveAiVisible = true;
+
+            try
+            {
+                string response = await _aiService.GetResponseAsync(prompt, "Ты — сценарист персонажей. Пиши текст ИСКЛЮЧИТЕЛЬНО НА РУССКОМ ЯЗЫКЕ, используя только кириллицу. Твоя главная задача — строго следовать сюжетному контексту предыстории!");
+
+                int descIdx = response.IndexOf("ОПИСАНИЕ:", StringComparison.OrdinalIgnoreCase);
+                int instIdx = response.IndexOf("ИНСТРУКЦИЯ:", StringComparison.OrdinalIgnoreCase);
+
+                if (descIdx != -1 && instIdx != -1)
+                {
+                    DraftSceneText = response.Substring(descIdx + 9, instIdx - (descIdx + 9)).Trim().Trim('[', ']');
+                    DraftChoiceText = response.Substring(instIdx + 11).Trim().Trim('[', ']');
+                }
+                else
+                {
+                    DraftSceneText = response;
+                    DraftChoiceText = "Ты персонаж. Отвечай коротко. Отвечай строго на русском языке!";
+                }
+
+                DraftComment = string.Empty;
+                IsDraftVisible = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка генерации персонажа: {ex.Message}");
+            }
+            finally
+            {
+                IsAiGenerating = false;
+            }
+        }
+
+
+        public async Task RegenerateDraft()
+        {
+            if (SelectedScene == null || string.IsNullOrWhiteSpace(DraftComment)) return;
+
+            IsAiGenerating = true;
+
+            string promptContext = "";
+            string responseFormatPrompt = "";
+
+            if (_activeDraftType == "new_continuation")
+            {
+                promptContext = $"Для сюжетной сцены #{SelectedScene.Id} ранее было создано продолжение:\n" +
+                                $"Кнопка: {DraftChoiceText}\n" +
+                                $"Текст новой сцены: {DraftSceneText}";
+
+                responseFormatPrompt = $"Выдай ответ СТРОГО в формате:\n" +
+                                       $"КНОПКА: [название действия]\n" +
+                                       $"СЦЕНА: [текст новой сцены]";
+            }
+            else if (_activeDraftType == "fill_story")
+            {
+                promptContext = $"Для сцены #{SelectedScene.Id} ранее был сгенерирован текст:\n" +
+                                $"Текст сцены: {DraftSceneText}";
+
+                responseFormatPrompt = $"Выдай ответ СТРОГО в формате:\n" +
+                                       $"СЦЕНА: [текст сцены]";
+            }
+            else if (_activeDraftType == "generate_password")
+            {
+                promptContext = $"Ранее была создана дверь с паролем:\n" +
+                                $"Загадка: {DraftSceneText}\n" +
+                                $"Пароль: {DraftChoiceText}";
+
+                responseFormatPrompt = $"Выдай ответ СТРОГО в формате:\n" +
+                                       $"ЗАГАДКА: [текст загадки]\n" +
+                                       $"ПАРОЛЬ: [слово капслоком]";
+            }
+            else if (_activeDraftType == "generate_ai")
+            {
+                promptContext = $"Ранее была создана встреча с персонажем:\n" +
+                                $"Описание: {DraftSceneText}\n" +
+                                $"Инструкция ИИ: {DraftChoiceText}";
+
+                responseFormatPrompt = $"Выдай ответ СТРОГО в формате:\n" +
+                                       $"ОПИСАНИЕ: [как игрок видит персонажа]\n" +
+                                       $"ИНСТРУКЦИЯ: [инструкция ИИ, веди диалог на русском]";
+            }
+
+            string prompt = $"Я пишу текстовый квест.\n\n" +
+                            $"{promptContext}\n\n" +
+                            $"ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ. Использование английского языка полностью запрещено!\n" +
+                            $"Переделай этот черновик с учетом пожелания автора: \"{DraftComment}\".\n" +
+                            $"{responseFormatPrompt}";
+
+            try
+            {
+                string response = await _aiService.GetResponseAsync(prompt, "Ты ассистент писателя. Пиши текст ИСКЛЮЧИТЕЛЬНО НА РУССКОМ ЯЗЫКЕ, используя только кириллицу. Использование любых иностранных букв, слов, чешских символов (píše) или английских фраз (tells you) СТРОГО ЗАПРЕЩЕНО. Пиши чистым русским литературным языком!");
+
+                if (_activeDraftType == "new_continuation")
+                {
+                    string[] buttonKeywords = { "КНОПКА:", "КОНВОЙ:", "КОНПКА:", "ВЫБОР:", "ПЕРЕХОД:", "BUTTON:" };
+                    int buttonIdx = -1;
+                    int keywordLength = 7;
+
+                    foreach (var keyword in buttonKeywords)
+                    {
+                        buttonIdx = response.IndexOf(keyword, StringComparison.OrdinalIgnoreCase);
+                        if (buttonIdx != -1)
+                        {
+                            keywordLength = keyword.Length;
+                            break;
+                        }
+                    }
+
+                    int sceneIdx = response.IndexOf("СЦЕНА:", StringComparison.OrdinalIgnoreCase);
+
+                    if (buttonIdx != -1 && sceneIdx != -1)
+                    {
+                        DraftChoiceText = response.Substring(buttonIdx + keywordLength, sceneIdx - (buttonIdx + keywordLength)).Trim().Trim('[', ']');
+                        DraftSceneText = response.Substring(sceneIdx + 6).Trim().Trim('[', ']');
+                    }
+                }
+                else if (_activeDraftType == "fill_story")
+                {
+                    int sceneIdx = response.IndexOf("СЦЕНА:", StringComparison.OrdinalIgnoreCase);
+                    if (sceneIdx != -1)
+                    {
+                        DraftSceneText = response.Substring(sceneIdx + 6).Trim().Trim('[', ']');
+                    }
+                    else
+                    {
+                        DraftSceneText = response.Trim();
+                    }
+                }
+                else if (_activeDraftType == "generate_password")
+                {
+                    int riddleIdx = response.IndexOf("ЗАГАДКА:", StringComparison.OrdinalIgnoreCase);
+                    int passIdx = response.IndexOf("ПАРОЛЬ:", StringComparison.OrdinalIgnoreCase);
+
+                    if (riddleIdx != -1 && passIdx != -1)
+                    {
+                        DraftSceneText = response.Substring(riddleIdx + 8, passIdx - (riddleIdx + 8)).Trim().Trim('[', ']');
+                        DraftChoiceText = response.Substring(passIdx + 7).Trim().Trim('[', ']', '.').ToUpper();
+                    }
+                }
+                else if (_activeDraftType == "generate_ai")
+                {
+                    int descIdx = response.IndexOf("ОПИСАНИЕ:", StringComparison.OrdinalIgnoreCase);
+                    int instIdx = response.IndexOf("ИНСТРУКЦИЯ:", StringComparison.OrdinalIgnoreCase);
+
+                    if (descIdx != -1 && instIdx != -1)
+                    {
+                        DraftSceneText = response.Substring(descIdx + 9, instIdx - (descIdx + 9)).Trim().Trim('[', ']');
+                        DraftChoiceText = response.Substring(instIdx + 11).Trim().Trim('[', ']');
+                    }
+                }
+
+                DraftComment = string.Empty;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка изменения черновика: {ex.Message}");
+            }
+            finally
+            {
+                IsAiGenerating = false;
+            }
+        }
+
+        // --- МЕТОДЫ ПРИНЯТИЯ (ОДОБРЕНИЯ) ЧЕРНОВИКОВ НА МЕСТЕ ---
+
+        public void ApproveDraft(string sceneType)
+        {
+            if (SelectedScene == null || SelectedScene is not StoryScene storyScene) return;
+
+            int uniqueId = _currQuest.Scenes.Count > 0 ? _currQuest.Scenes.Max(s => s.Id) + 1 : 1;
+            BaseScene newScene;
+
+            if (sceneType == "password")
+            {
+                newScene = new PasswordScene
+                {
+                    Id = uniqueId,
+                    Title = $"Преграда у сцены {storyScene.Id}",
+                    Text = DraftSceneText,
+                    CorrectPassword = "ПАРОЛЬ",
+                    NextSceneId = 1
+                };
+            }
+            else if (sceneType == "ai")
+            {
+                newScene = new AiScene
+                {
+                    Id = uniqueId,
+                    Title = $"Разговор у сцены {storyScene.Id}",
+                    Text = DraftSceneText,
+                    SystemPrompt = "Ты персонаж. Отвечай коротко. Отвечай строго на русском языке!",
+                    IsQuestMode = false,
+                    NextSceneId = 1
+                };
+            }
+            else
+            {
+                newScene = new StoryScene
+                {
+                    Id = uniqueId,
+                    Title = $"Продолжение сцены {storyScene.Id}",
+                    Text = DraftSceneText,
+                    Selection = new ObservableCollection<Selection>
+                    {
+                        new Selection { Name = "Идти дальше", NextSceneId = uniqueId + 1 }
+                    }
+                };
+            }
+
+            _currQuest.Scenes.Add(newScene);
+            BaseScenes.Add(newScene);
+
+            Selection selection = new Selection();
+            selection.NextSceneId = uniqueId;
+            selection.Name = DraftChoiceText;
+
+            storyScene.Selection.Add(selection);
+
+            IsDraftVisible = false;
+
+            var temp = SelectedScene;
+            SelectedScene = null;
+            SelectedScene = temp;
+        }
+
+        public void ApproveFillStory()
+        {
+            if (SelectedScene == null) return;
+
+            SelectedScene.Text = DraftSceneText;
+            IsDraftVisible = false;
+
+            var temp = SelectedScene;
+            SelectedScene = null;
+            SelectedScene = temp;
+        }
+
+        public void ApprovePassword()
+        {
+            if (SelectedScene == null || SelectedScene is not PasswordScene passwordScene) return;
+
+            passwordScene.Text = DraftSceneText;
+            passwordScene.CorrectPassword = DraftChoiceText;
+            IsDraftVisible = false;
+
+            var temp = SelectedScene;
+            SelectedScene = null;
+            SelectedScene = temp;
+        }
+
+        public void ApproveAi()
+        {
+            if (SelectedScene == null || SelectedScene is not AiScene aiScene) return;
+
+            aiScene.Text = DraftSceneText;
+            aiScene.SystemPrompt = DraftChoiceText;
+            IsDraftVisible = false;
+
+            var temp = SelectedScene;
+            SelectedScene = null;
+            SelectedScene = temp;
+        }
+
+        public void CancelDraft()
+        {
+            IsDraftVisible = false;
+        }
+
+        private void ResetDraftState()
+        {
+            DraftChoiceText = string.Empty;
+            DraftComment = string.Empty;
+            DraftSceneText = string.Empty;
+            IsDraftVisible = false;
+            IsAiGenerating = false;
+        }
+
+        public void RemoveSpecificSelection(Selection sel)
+        {
+            if (SelectedScene is StoryScene storyScene && sel != null)
+            {
+                storyScene.Selection.Remove(sel);
+                if (SelectedSelection == sel) SelectedSelection = null;
+            }
+        }
     }
 }

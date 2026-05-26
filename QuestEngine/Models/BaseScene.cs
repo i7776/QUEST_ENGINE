@@ -16,6 +16,8 @@ namespace QuestEngine.Models
         public string? PathToBackground { get; set; }
         public List<string>? PathToSprites { get; set; } = new List<string>();
         public string Title { get; set; } = "Новая сцена";
+        public string? CharacterName { get; set; } = string.Empty;
+
         [JsonIgnore]
         public string DisplayName => $"#{Id}: {Title}";
 
