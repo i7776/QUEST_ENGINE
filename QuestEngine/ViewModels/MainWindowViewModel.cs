@@ -35,7 +35,6 @@ namespace QuestEngine.ViewModels
         private BaseScene? _activeParentScene;
         private bool _isParentSelectorVisible;
 
-        // Переменные черновика ИИ
         private string _draftChoiceText = string.Empty;
         private string _draftSceneText = string.Empty;
         private string _draftComment = string.Empty;
@@ -43,8 +42,7 @@ namespace QuestEngine.ViewModels
         private bool _isAiGenerating;
         private bool _isChatLoading;
 
-        // Новые переменные для гибкого управления черновиком
-        private string _activeDraftType = string.Empty; // Хранит тип текущего драфта
+        private string _activeDraftType = string.Empty; 
         private string _draftChoiceLabel = "Текст кнопки:";
         private string _draftSceneLabel = "Текст сцены:";
         private bool _isDraftChoiceVisible = true;
@@ -499,7 +497,7 @@ namespace QuestEngine.ViewModels
             StoryScene newStoryScene = new StoryScene();
             newStoryScene.Id = uniqueId;
             newStoryScene.Title = $"Новая сцена {uniqueId}";
-            newStoryScene.Text = "Описание новой сюжетной сцены..."; // Задаем стартовый текст
+            newStoryScene.Text = "Описание новой сюжетной сцены...";
 
             newStoryScene.Selection = new ObservableCollection<Selection>
     {
@@ -518,7 +516,7 @@ namespace QuestEngine.ViewModels
             _currQuest.Scenes.Add(newStoryScene);
             BaseScenes.Add(newStoryScene);
 
-            SelectedScene = newStoryScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            SelectedScene = newStoryScene; 
             CalculateGraphCoordinates();
         }
 
@@ -545,7 +543,7 @@ namespace QuestEngine.ViewModels
             _currQuest.Scenes.Add(newAiScene);
             BaseScenes.Add(newAiScene);
 
-            SelectedScene = newAiScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            SelectedScene = newAiScene; 
             CalculateGraphCoordinates();
         }
 
@@ -571,7 +569,7 @@ namespace QuestEngine.ViewModels
             _currQuest.Scenes.Add(newPassScene);
             BaseScenes.Add(newPassScene);
 
-            SelectedScene = newPassScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            SelectedScene = newPassScene; 
             CalculateGraphCoordinates();
         }
 
@@ -595,7 +593,7 @@ namespace QuestEngine.ViewModels
             _currQuest.Scenes.Add(newEndScene);
             BaseScenes.Add(newEndScene);
 
-            SelectedScene = newEndScene; // МГНОВЕННО переключаем фокус редактора на новую сцену!
+            SelectedScene = newEndScene; 
             CalculateGraphCoordinates();
         }
 
@@ -1651,12 +1649,14 @@ namespace QuestEngine.ViewModels
             IsAiGenerating = false;
         }
 
-        public void RemoveSpecificSelection(Selection sel)
+        public void RemoveSelectedSelection()
         {
-            if (SelectedScene is StoryScene storyScene && sel != null)
+            if (SelectedScene is StoryScene storyScene && SelectedSelection != null)
             {
-                storyScene.Selection.Remove(sel);
-                if (SelectedSelection == sel) SelectedSelection = null;
+                storyScene.Selection.Remove(SelectedSelection);
+                SelectedSelection = null;
+
+                CalculateGraphCoordinates();
             }
         }
 

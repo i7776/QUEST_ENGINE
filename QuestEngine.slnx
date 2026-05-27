@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="QuestEngine.Tests/QuestEngine.Tests.csproj" Id="92021405-e2ce-4cc8-8ae0-84a17f7877a4" />
-  <Project Path="QuestEngine/QuestEngine.csproj" />
+  <Project Path="D:/projects/4 СЕМЕСТР/ооп/Engine/QuestEngine/QuestEngine.Tests/QuestEngine.Tests.csproj" Id="92021405-e2ce-4cc8-8ae0-84a17f7877a4" />
+  <Project Path="D:/projects/4 СЕМЕСТР/ооп/Engine/QuestEngine/QuestEngine/QuestEngine.csproj" />
 </Solution>

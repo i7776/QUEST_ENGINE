@@ -11,18 +11,40 @@ namespace QuestEngine.Models
     [JsonDerivedType(typeof(AiScene), typeDiscriminator: "ai")]
     [JsonDerivedType(typeof(PasswordScene), typeDiscriminator: "password")]
     [JsonDerivedType(typeof(EndScene), typeDiscriminator: "end")]
-    public abstract class BaseScene : ReactiveObject 
+    public abstract class BaseScene : ReactiveObject
     {
         private double _visualX;
         private double _visualY;
+        private string _title = "Новая сцена";
+        private string _text = string.Empty;
+        private string? _characterName = string.Empty;
 
         public int Id { get; set; }
-        public string Text { get; set; }
+
+        public string Text
+        {
+            get => _text;
+            set => this.RaiseAndSetIfChanged(ref _text, value);
+        }
+
         public string? PathToBackground { get; set; }
         public List<string>? PathToSprites { get; set; } = new List<string>();
-        public string Title { get; set; } = "Новая scene";
 
-        public string? CharacterName { get; set; } = string.Empty;
+        public string Title
+        {
+            get => _title;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _title, value);
+                this.RaisePropertyChanged(nameof(DisplayName));
+            }
+        }
+
+        public string? CharacterName
+        {
+            get => _characterName;
+            set => this.RaiseAndSetIfChanged(ref _characterName, value);
+        }
 
         [JsonIgnore]
         public string DisplayName => $"#{Id}: {Title}";

@@ -221,10 +221,9 @@
                 </ListBox>
             </StackPanel>
 
-            <!-- ЦЕНТРАЛЬНАЯ КОЛОНКА: ИНТЕРАКТИВНОЕ ГОРИЗОНТАЛЬНОЕ ДЕРЕВО -->
+            <!-- ЦЕНТРАЛЬНАЯ КОЛОНКА: НАДЁЖНЫЙ ИНТЕРАКТИВНЫЙ ГРАФ НА LISTBOX -->
             <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           IsVisible="{Binding IsGraphVisible}" Margin="5">
-                <!-- Большой общий холст для линий и карточек -->
                 <Canvas Width="4000" Height="2000" Background="#141416">
                     
                     <!-- 1. СЕТКА ЛИНИЙ СВЯЗЕЙ (ЗАДНИЙ ПЛАН) -->
@@ -236,67 +235,58 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <!-- Сгруппировали линию и стрелочку вместе -->
                                 <Canvas>
-                                    <!-- Линия перевода -->
-                                    <Line StartPoint="{Binding Start}" 
-                                          EndPoint="{Binding End}" 
-                                          Stroke="#44FFFFFF" StrokeThickness="3"/>
-                                    <!-- Треугольная стрелочка, указывающая вправо -->
-                                    <Polygon Points="0,0 8,5 0,10" Fill="Cyan" 
-                                             Canvas.Left="{Binding ArrowPos.X}" 
-                                             Canvas.Top="{Binding ArrowPos.Y}"/>
+                                    <Line StartPoint="{Binding Start}" EndPoint="{Binding End}" Stroke="#44FFFFFF" StrokeThickness="3"/>
+                                    <Polygon Points="0,0 8,5 0,10" Fill="Cyan" Canvas.Left="{Binding ArrowPos.X}" Canvas.Top="{Binding ArrowPos.Y}"/>
                                 </Canvas>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- 2. СЕТКА КАРТОЧЕК СЦЕН (ПЕРЕДНИЙ ПЛАН) -->
-                    <ItemsControl ItemsSource="{Binding BaseScenes}" x:CompileBindings="False">
-                        <ItemsControl.ItemsPanel>
+                    <!-- 2. СЕТКА КАРТОЧЕК СЦЕН (НАДЁЖНЫЙ LISTBOX) -->
+                    <ListBox ItemsSource="{Binding BaseScenes}" 
+                             SelectedItem="{Binding SelectedScene, Mode=TwoWay}"
+                             x:CompileBindings="False"
+                             Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <Canvas Width="4000" Height="2000" Background="Transparent"/>
                             </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                        </ListBox.ItemsPanel>
                         
-                        <!-- Задаем координаты и размеры контейнеру, чтобы кнопки нажимались! -->
-                        <ItemsControl.Styles>
-                            <Style Selector="ContentPresenter">
+                        <!-- Задаем координаты и размеры элементам списка -->
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
                                 <Setter Property="Canvas.Left" Value="{Binding VisualX}"/>
                                 <Setter Property="Canvas.Top" Value="{Binding VisualY}"/>
                                 <Setter Property="Width" Value="250"/>
                                 <Setter Property="Height" Value="100"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="BorderThickness" Value="0"/>
                             </Style>
-                        </ItemsControl.Styles>
+                        </ListBox.Styles>
                         
-                        <ItemsControl.ItemTemplate>
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <!-- Кнопка выбора сцены, привязанная к имени окна root -->
-                                <Button Command="{Binding #root.DataContext.SelectSceneFromGraph}"
-                                        CommandParameter="{Binding}"
-                                        Background="Transparent" BorderThickness="0" Padding="0"
-                                        Width="250" Height="100">
-                                    
-                                    <Border Background="#212124" CornerRadius="8" Padding="12"
-                                            BorderThickness="2" BorderBrush="SlateGray">
-                                        <Grid RowDefinitions="Auto, *">
-                                            <!-- ID и Тип сцены -->
-                                            <Grid Grid.Row="0" ColumnDefinitions="*, Auto">
-                                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontWeight="Bold" Foreground="White" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                                <Border Grid.Column="1" Background="#4400FFFF" CornerRadius="3" Padding="4,2" Margin="5,0,0,0">
-                                                    <TextBlock Text="📜" FontSize="10" Foreground="Cyan"/>
-                                                </Border>
-                                            </Grid>
-                                            
-                                            <!-- Текст сцены -->
-                                            <TextBlock Grid.Row="1" Text="{Binding Text}" FontSize="11" Foreground="DarkGray" 
-                                                       TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center" Margin="0,5,0,0"/>
+                                <!-- Карточка сцены (без лишних кнопок) -->
+                                <Border Background="#212124" CornerRadius="8" Padding="12"
+                                        BorderThickness="2" BorderBrush="SlateGray"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                    <Grid RowDefinitions="Auto, *">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*, Auto">
+                                            <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontWeight="Bold" Foreground="White" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                            <Border Grid.Column="1" Background="#4400FFFF" CornerRadius="3" Padding="4,2" Margin="5,0,0,0">
+                                                <TextBlock Text="📜" FontSize="10" Foreground="Cyan"/>
+                                            </Border>
                                         </Grid>
-                                    </Border>
-                                </Button>
+                                        <TextBlock Grid.Row="1" Text="{Binding Text}" FontSize="11" Foreground="DarkGray" 
+                                                   TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center" Margin="0,5,0,0"/>
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Canvas>
             </ScrollViewer>
 
@@ -472,52 +462,53 @@
                                         <Button Grid.Column="2" Content="❌" x:CompileBindings="False" Command="{Binding $parent[Window].DataContext.RemoveSprite}" Background="DarkRed" Foreground="White"/>
                                     </Grid>
 
-                                    <!-- РЕДАКТОР КНОПОК ВЫБОРА -->
-                                    <Border Background="#22FFFFFF" CornerRadius="5" Padding="10" Margin="0,10,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="Кнопки выбора (переходы):" FontWeight="Bold" Foreground="Gold" Margin="0,0,0,10"/>
+                                 <!-- РЕДАКТОР КНОПОК ВЫБОРА -->
+                                <Border Background="#22FFFFFF" CornerRadius="5" Padding="10" Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Кнопки выбора (переходы):" FontWeight="Bold" Foreground="Gold" Margin="0,0,0,10"/>
                 
-                                            <ListBox ItemsSource="{Binding Selection}" 
-                                                     SelectedItem="{Binding $parent[Window].DataContext.SelectedSelection, Mode=TwoWay}"
-                                                     Height="120" Margin="0,0,0,10">
-                                                <ListBox.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Grid ColumnDefinitions="*, Auto">
-                                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="White"/>
-                                                            <Button Grid.Column="1" Content="❌" 
-                                                                    x:CompileBindings="False"
-                                                                    Command="{Binding $parent[Window].DataContext.RemoveSpecificSelection}" 
-                                                                    CommandParameter="{Binding}"
-                                                                    Background="DarkRed" Foreground="White" 
-                                                                    Padding="5,2" Margin="5,0,0,0"/>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ListBox.ItemTemplate>
-                                            </ListBox>
+                                        <!-- Чистый список переходов без крестиков -->
+                                        <ListBox ItemsSource="{Binding Selection}" 
+                                                 SelectedItem="{Binding $parent[Window].DataContext.SelectedSelection, Mode=TwoWay}"
+                                                 Height="120" Margin="0,0,0,10">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="White"/>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
 
-                                            <!-- Панель редактирования ВЫБРАННОЙ кнопки -->
+                                        <!-- Панель редактирования ВЫБРАННОЙ кнопки -->
                                         <Border IsVisible="{Binding $parent[Window].DataContext.SelectedSelection, Converter={x:Static ObjectConverters.IsNotNull}}" 
                                                 Margin="0,0,0,10" Background="#33000000" Padding="10" CornerRadius="5">
-                                            <StackPanel Spacing="5">
+                                            <StackPanel>
                                                 <TextBlock Text="Текст на кнопке:" Foreground="LightGray" FontSize="12"/>
-                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.Name, Mode=TwoWay}" Margin="0,2,0,10"/>
+                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
                         
                                                 <TextBlock Text="ID сцены, куда ведет кнопка:" Foreground="LightGray" FontSize="12"/>
-                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.NextSceneId, Mode=TwoWay}"/>
-                                                
-                                                <!-- Кнопка сохранения и мгновенного обновления связей графа -->
-                                                <Button Content="💾 Применить изменения пути" 
-                                                        Command="{Binding $parent[Window].DataContext.ApplySelectionChanges}"
-                                                        Background="DarkGreen" Foreground="White" 
-                                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,5,0,0"/>
+                                                <TextBox Text="{Binding $parent[Window].DataContext.SelectedSelection.NextSceneId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                                <Grid ColumnDefinitions="*, *" Margin="0,5,0,0">
+                                                    <!-- Кнопка применения изменений -->
+                                                    <Button Grid.Column="0" Content="💾 Применить" 
+                                                            Command="{Binding $parent[Window].DataContext.ApplySelectionChanges}"
+                                                            Background="DarkGreen" Foreground="White" 
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,2,0"/>
+                                                    
+                                                    <!-- Кнопка удаления -->
+                                                    <Button Grid.Column="1" Content="🗑️ Удалить путь" 
+                                                            Command="{Binding $parent[Window].DataContext.RemoveSelectedSelection}"
+                                                            Background="DarkRed" Foreground="White" 
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2,0,0,0"/>
+                                                </Grid>
                                             </StackPanel>
                                         </Border>
 
-                                            <Button Content="➕ Добавить новый выбор" 
-                                                    Command="{Binding $parent[Window].DataContext.AddSelection}" 
-                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                                        </StackPanel>
-                                    </Border>
+                                        <Button Content="➕ Добавить новый выбор" 
+                                                Command="{Binding $parent[Window].DataContext.AddSelection}" 
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
                                 </StackPanel>
                             </DataTemplate>
 
